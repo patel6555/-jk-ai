@@ -192,12 +192,12 @@
 </div>
 
 <script>
-  let chatHistory = [], ttsEnabled = true, recognition = null, isListening = false;
-  let marketData = null, mktSubTab = 'GAINERS', currentChartSym = 'NIFTY 50', currentChartTf = '1M';
-  let tvChart = null, tvCandle = null, tvVol = null, pinBuffer = '', codeStore = [];
+  var chatHistory = [], ttsEnabled = true, recognition = null, isListening = false;
+  var marketData = null, mktSubTab = 'GAINERS', currentChartSym = 'NIFTY 50', currentChartTf = '1M';
+  var tvChart = null, tvCandle = null, tvVol = null, pinBuffer = '', codeStore = [];
 
   function initPinLock() {
-    const p = localStorage.getItem('jk_pin');
+    var p = localStorage.getItem('jk_pin');
     if (p && p.length === 4) document.getElementById('pin-lock-screen').classList.remove('hidden');
   }
   function pinKey(d) {
@@ -208,239 +208,44 @@
         document.getElementById('pin-lock-screen').classList.add('hidden');
         pinBuffer = ''; updatePinDots();
       } else {
-        document.getElementById('pin-hint').textContent = `Wrong PIN, Boss!`;
+        document.getElementById('pin-hint').textContent = 'Wrong PIN, Boss!';
         pinBuffer = ''; setTimeout(updatePinDots, 300);
       }
     }
   }
   function pinBack() { pinBuffer = pinBuffer.slice(0, -1); updatePinDots(); }
   function updatePinDots() {
-    document.querySelectorAll('.pin-dot').forEach((dot, i) => {
-      dot.className = `pin-dot w-3.5 h-3.5 rounded-full border ` + (i < pinBuffer.length ? `bg-cyan-400 border-cyan-400` : `border-slate-500`);
+    document.querySelectorAll('.pin-dot').forEach(function(dot, i) {
+      dot.className = 'pin-dot w-3.5 h-3.5 rounded-full border ' + (i < pinBuffer.length ? 'bg-cyan-400 border-cyan-400' : 'border-slate-500');
     });
   }
 
   function switchTab(tab) {
-    document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('.tab-view').forEach(function(el) { el.classList.add('hidden'); });
     document.getElementById('tab-' + tab).classList.remove('hidden');
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-      const on = btn.getAttribute('data-tab') === tab;
-      btn.className = `nav-btn flex flex-col items-center py-1 ` + (on ? `text-primary` : `text-slate-400`);
+    document.querySelectorAll('.nav-btn').forEach(function(btn) {
+      var on = btn.getAttribute('data-tab') === tab;
+      btn.className = 'nav-btn flex flex-col items-center py-1 ' + (on ? 'text-primary' : 'text-slate-400');
     });
     if (tab === 'market' && !marketData) loadMarket(false);
-    if (tab === 'charts') setTimeout(() => loadChart(currentChartSym, currentChartTf), 60);
+    if (tab === 'charts') setTimeout(function() { loadChart(currentChartSym, currentChartTf); }, 60);
     if (tab === 'notepad') { renderNotes(); renderTasks(); }
   }
 
   function toggleTTS() {
     ttsEnabled = !ttsEnabled;
     document.getElementById('tts-btn').innerHTML = ttsEnabled
-      ? `<span class="material-symbols-outlined text-[15px]">volume_up</span><span>Voice On</span>`
-      : `<span class="material-symbols-outlined text-[15px] text-slate-400">volume_off</span><span class="text-slate-400">Muted</span>`;
+      ? '<span class="material-symbols-outlined text-[15px]">volume_up</span><span>Voice On</span>'
+      : '<span class="material-symbols-outlined text-[15px] text-slate-400">volume_off</span><span class="text-slate-400">Muted</span>';
     if (!ttsEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
   }
 
   function speakText(text, afterSpeak) {
     if (!ttsEnabled || !('speechSynthesis' in window)) { if (afterSpeak) afterSpeak(); return; }
     window.speechSynthesis.cancel();
-    const clean = text.replace(/```[\s\S]*?```/g, ' Maine code likh diya hai. ').replace(/[*#`<>_]/g, ' ').trim();
-    const u = new SpeechSynthesisUtterance(clean.slice(0, 420));
+    var bt3 = String.fromCharCode(96, 96, 96);
+    var stripRe = new RegExp(bt3 + '[\\s\\S]*?' + bt3, 'g');
+    var clean = text.replace(stripRe, ' Maine code likh diya hai. ').replace(/[*#<>_]/g, ' ').trim();
+    var u = new SpeechSynthesisUtterance(clean.slice(0, 420));
     u.lang = 'hi-IN'; u.rate = 1.02;
-    u.onend = () => { if (afterSpeak) afterSpeak(); };
-    u.onerror = () => { if (afterSpeak) afterSpeak(); };
-    window.speechSynthesis.speak(u);
-  }
-
-  function toggleMic() {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const orb = document.getElementById('jk-orb'), st = document.getElementById('mic-status');
-    if (!SR) { st.textContent = `Mic unsupported here — type below, Boss`; return; }
-    if (isListening && recognition) { recognition.stop(); return; }
-    recognition = new SR();
-    recognition.lang = 'en-IN';
-    recognition.onstart = () => { isListening = true; orb.classList.add('jk-listening'); st.textContent = `Sun raha hoon Boss...`; };
-    recognition.onresult = (e) => sendMessage(e.results[0][0].transcript);
-    recognition.onerror = () => { st.textContent = `Mic error — type below, Boss`; };
-    recognition.onend = () => { isListening = false; orb.classList.remove('jk-listening'); st.textContent = `Tap orb & say "JK" or command`; };
-    recognition.start();
-  }
-
-  function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-  function formatReplyHTML(raw) {
-    return raw.split(/(```[\s\S]*?```)/g).map(part => {
-      if (part.startsWith('```')) {
-        const inner = part.replace(/^```[a-zA-Z]*\n?/, '').replace(/```$/, '');
-        const id = codeStore.length; codeStore.push(inner);
-        const isHtml = /<html|<div|<body/i.test(inner);
-        return `<div class="my-2 rounded-xl bg-background border border-line overflow-hidden">
-          <div class="flex items-center justify-between px-3 py-1.5 bg-card2 border-b border-line text-[11px]">
-            <span class="font-mono text-cyan-400">Code</span>
-            <div class="flex gap-2">
-              ${isHtml ? `<button onclick="previewCode(${id})" class="text-emerald-400 font-semibold">Live Preview</button>` : ''}
-              <button onclick="copyCode(${id},this)" class="text-slate-300 font-semibold">Copy</button>
-            </div>
-          </div>
-          <pre class="p-3 text-[11px] font-mono overflow-x-auto text-slate-200">${escapeHtml(inner)}</pre>
-        </div>`;
-      }
-      return escapeHtml(part).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br/>');
-    }).join('');
-  }
-  function copyCode(id, btn) { navigator.clipboard.writeText(codeStore[id] || ''); btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1200); }
-  function previewCode(id) { document.getElementById('preview-frame').srcdoc = codeStore[id] || ''; document.getElementById('preview-modal').classList.remove('hidden'); }
-
-  function addBubble(role, htmlText, extraHtml = '') {
-    const box = document.getElementById('ai-chat');
-    const div = document.createElement('div');
-    div.className = `flex ` + (role === 'user' ? `justify-end` : `justify-start`);
-    div.innerHTML = `<div class="max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed ` +
-      (role === 'user' ? `bg-blue-700 text-white rounded-br-sm` : `bg-card border border-line text-slate-100 rounded-bl-sm`) +
-      `">${htmlText}${extraHtml}</div>`;
-    box.appendChild(div); box.scrollTop = box.scrollHeight;
-  }
-
-  function handleChatSubmit(e) {
-    e.preventDefault();
-    const inp = document.getElementById('ai-input');
-    const v = inp.value.trim(); if (!v) return;
-    inp.value = ''; sendMessage(v);
-  }
-
-  function sendMessage(text) {
-    if (!text || !text.trim()) return;
-    addBubble('user', escapeHtml(text));
-    chatHistory.push({ role: 'user', text });
-    if (/yaad dilana|remind|task add/i.test(text)) saveTask(text);
-
-    const box = document.getElementById('ai-chat');
-    const load = document.createElement('div');
-    load.className = 'text-xs text-slate-400 font-mono pl-1';
-    load.textContent = 'JK soch raha hai, Boss...';
-    box.appendChild(load); box.scrollTop = box.scrollHeight;
-
-    fetch('/api/ai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text, history: chatHistory, apiKey: localStorage.getItem('jk_gemini_key') || '' })
-    })
-    .then(r => r.json())
-    .then(data => {
-      load.remove();
-      const reply = data.reply || 'Ji Boss!';
-      chatHistory.push({ role: 'ai', text: reply });
-      let extra = '';
-      if (data.action && data.action.url) {
-        extra += `<a href="${data.action.url}" target="_blank" class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-slate-950 font-bold text-xs">${escapeHtml(data.action.label)}</a>`;
-      }
-      if (data.note && data.note.content) {
-        saveNote(data.note.title || 'JK Report', data.note.content);
-        extra += `<div class="mt-2 text-[11px] font-mono text-emerald-400">Saved to Boss Notepad</div>`;
-      }
-      if (data.chartSymbol) {
-        extra += `<button onclick="openChart('${data.chartSymbol}')" class="mt-2.5 ml-1 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-card2 border border-cyan-500/40 text-cyan-300 font-semibold text-xs">Open ${escapeHtml(data.chartSymbol)} Chart</button>`;
-      }
-      addBubble('ai', formatReplyHTML(reply), extra);
-      if (data.chartSymbol) setTimeout(() => openChart(data.chartSymbol), 600);
-      speakText(reply, () => { if (data.wake) setTimeout(toggleMic, 250); });
-    })
-    .catch(() => { load.remove(); addBubble('ai', 'Boss, server connect nahi hua. Retry karein.'); });
-  }
-
-  function loadMarket(force) {
-    const body = document.getElementById('mkt-body');
-    body.innerHTML = `<div class="py-16 text-center text-slate-400 text-sm">Fetching real NSE prices...</div>`;
-    fetch('/api/market' + (force ? '?refresh=true' : ''))
-      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(d => { marketData = d; document.getElementById('mkt-date').textContent = `Real NSE • ${d.date}`; renderMarket(); })
-      .catch(err => { body.innerHTML = `<div class="py-12 text-center space-y-3"><p class="text-sm text-bear">${err.message}</p><button onclick="loadMarket(true)" class="px-4 py-2 rounded-lg bg-primary text-slate-950 font-bold text-xs">Retry</button></div>`; });
-  }
-  function setMktSubTab(t) { mktSubTab = t; renderMarket(); }
-  function renderMarket() {
-    const d = marketData; if (!d) return;
-    const idxHtml = `<div class="grid grid-cols-3 gap-2">` + d.indices.map(i => `
-      <div onclick="openChart('${i.name}')" class="bg-card border border-line rounded-xl p-2.5 cursor-pointer">
-        <div class="text-[10px] font-semibold text-slate-400 truncate">${i.name}</div>
-        <div class="font-mono text-[13px] font-bold mt-1">${Number(i.ltp).toLocaleString('en-IN')}</div>
-        <div class="font-mono text-[11px] ${i.pos ? 'text-bull' : 'text-bear'}">${i.pos ? '+' : ''}${i.chgPct}%</div>
-      </div>`).join('') + `</div>`;
-    const secHtml = `<div><h2 class="text-xs font-bold uppercase text-slate-400 mb-2">Real Sectors</h2><div class="grid grid-cols-2 gap-2">` + d.sectors.map(s => {
-      const cls = s.tone === 'bull' ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-300' : (s.tone === 'bear' ? 'border-red-500/40 bg-red-950/30 text-red-300' : 'border-line bg-card text-slate-200');
-      return `<div class="px-3 py-2 rounded-xl border flex justify-between text-xs ${cls}"><span class="font-semibold">${s.name}</span><span class="font-mono">${s.avgChg >= 0 ? '+' : ''}${s.avgChg}%</span></div>`;
-    }).join('') + `</div></div>`;
-    const tabBtns = `<div class="grid grid-cols-3 gap-1.5 bg-card p-1 rounded-xl border border-line">` + ['GAINERS','LOSERS','ACTIVE'].map(t => `
-      <button onclick="setMktSubTab('${t}')" class="py-1.5 rounded-lg text-xs font-bold ${mktSubTab === t ? 'bg-primary text-slate-950' : 'text-slate-400'}">${t === 'GAINERS' ? 'Top Gainers' : (t === 'LOSERS' ? 'Top Losers' : 'Active')}</button>`).join('') + `</div>`;
-    const rows = mktSubTab === 'GAINERS' ? d.gainers : (mktSubTab === 'LOSERS' ? d.losers : d.active);
-    const listHtml = `<div class="bg-card border border-line rounded-xl divide-y divide-line px-3">` + rows.map(s => `
-      <div onclick="openChart('${s.sym}')" class="py-2.5 flex justify-between cursor-pointer">
-        <div><div class="text-sm font-semibold">${s.sym}</div><div class="text-[11px] font-mono text-slate-400">${s.sector} • ${s.vol}</div></div>
-        <div class="text-right font-mono"><div class="text-sm font-semibold">₹${Number(s.ltp).toLocaleString('en-IN')}</div><div class="text-xs ${s.pos ? 'text-bull' : 'text-bear'}">${s.pos ? '+' : ''}${s.chgPct}%</div></div>
-      </div>`).join('') + `</div>`;
-    document.getElementById('mkt-body').innerHTML = idxHtml + secHtml + tabBtns + listHtml;
-  }
-
-  function openChart(sym) { currentChartSym = sym; switchTab('charts'); }
-  function setChartTf(tf) {
-    currentChartTf = tf;
-    document.querySelectorAll('.tf-btn').forEach(b => {
-      const on = b.getAttribute('data-tf') === tf;
-      b.className = `tf-btn px-2 py-1 rounded text-[11px] font-mono ` + (on ? `bg-primary text-slate-950 font-bold` : `text-slate-300`);
-    });
-    loadChart(currentChartSym, currentChartTf);
-  }
-  function searchChartSymbol(e) {
-    e.preventDefault();
-    const v = document.getElementById('chart-search').value.trim();
-    if (v) { currentChartSym = v.toUpperCase(); loadChart(currentChartSym, currentChartTf); }
-  }
-  function loadChart(sym, tf) {
-    const box = document.getElementById('tv-chart'), st = document.getElementById('chart-status');
-    st.textContent = 'Loading...';
-    fetch(`/api/chart/${encodeURIComponent(sym)}?tf=${tf}`)
-      .then(r => { if (!r.ok) throw new Error('Not found'); return r.json(); })
-      .then(d => {
-        st.textContent = d.tf;
-        document.getElementById('chart-title').textContent = d.displaySymbol;
-        document.getElementById('chart-ltp').textContent = '₹' + Number(d.ltp).toLocaleString('en-IN');
-        const c = document.getElementById('chart-chg');
-        c.textContent = `${d.pos ? '+' : ''}${d.chg} (${d.pos ? '+' : ''}${d.chgPct}%)`;
-        c.className = d.pos ? 'text-bull' : 'text-bear';
-        if (!tvChart) {
-          tvChart = LightweightCharts.createChart(box, {
-            width: box.clientWidth || 380, height: 380,
-            layout: { background: { color: '#090D16' }, textColor: '#94A3B8' },
-            grid: { vertLines: { color: '#151923' }, horzLines: { color: '#151923' } },
-            timeScale: { borderColor: '#232A38', timeVisible: true }
-          });
-          tvCandle = tvChart.addCandlestickSeries({ upColor:'#10B981', downColor:'#F87171', borderVisible:false, wickUpColor:'#10B981', wickDownColor:'#F87171' });
-          tvVol = tvChart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '' });
-          tvVol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-          tvChart.subscribeCrosshairMove(p => {
-            const bar = p && p.seriesData && p.seriesData.get(tvCandle);
-            if (bar) document.getElementById('chart-ohlc').firstElementChild.textContent = `O:${bar.open} H:${bar.high} L:${bar.low} C:${bar.close}`;
-          });
-        } else { tvChart.applyOptions({ width: box.clientWidth || 380 }); }
-        tvCandle.setData(d.candles); tvVol.setData(d.volumes); tvChart.timeScale().fitContent();
-      })
-      .catch(e => { st.textContent = e.message; });
-  }
-
-  function getNotes() { return JSON.parse(localStorage.getItem('jk_notes') || '[]'); }
-  function saveNote(title, content) {
-    const n = getNotes(); n.unshift({ id: Date.now(), title, content, time: new Date().toLocaleString() });
-    localStorage.setItem('jk_notes', JSON.stringify(n.slice(0, 40))); renderNotes();
-  }
-  function addManualNote() { const t = prompt('Title:'); if (!t) return; const c = prompt('Note:'); if (c !== null) saveNote(t, c); }
-  function deleteNote(id) { localStorage.setItem('jk_notes', JSON.stringify(getNotes().filter(x => x.id !== id))); renderNotes(); }
-  function shareNoteWA(id) { const n = getNotes().find(x => x.id === id); if (n) window.open('https://wa.me/?text=' + encodeURIComponent(`*${n.title}*\n${n.content}`), '_blank'); }
-  function renderNotes() {
-    const n = getNotes(), el = document.getElementById('notes-list');
-    el.innerHTML = n.length ? n.map(x => `<div class="bg-card border border-line rounded-xl p-3 space-y-1.5">
-      <div class="flex justify-between"><div><h3 class="text-sm font-bold">${escapeHtml(x.title)}</h3><span class="text-[10px] font-mono text-slate-400">${x.time}</span></div>
-      <div class="flex gap-1"><button onclick="shareNoteWA(${x.id})" class="p-1 text-emerald-400"><span class="material-symbols-outlined text-[16px]">share</span></button><button onclick="deleteNote(${x.id})" class="p-1 text-red-400"><span class="material-symbols-outlined text-[16px]">delete</span></button></div></div>
-      <pre class="text-xs text-slate-200 whitespace-pre-wrap font-sans">${escapeHtml(x.content)}</pre></div>`).join('')
-      : `<div class="text-xs text-slate-400 text-center py-6 bg-card border border-line rounded-xl">Abhi koi note nahi hai Boss.</div>`;
-  }
-
-  function getTasks() { return JSON.parse(localStorage.getItem('jk_tasks') || '[]'); }
-  function saveTask(text) { const t = getTasks(); t.unshift({ id: Date.now(), text, done: false }); localStorage.setItem('jk_tasks', JSON.stringify(t)); renderTasks(); }
-  function addTaskSubm
+    u.onend = function() { if (afterSpeak)
