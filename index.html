@@ -1,251 +1,291 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="JK AI" />
-  <meta name="theme-color" content="#090D16" />
-  <title>JK — Personal AI Boss</title>
-  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
-  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: { extend: { colors: { primary:'#38BDF8', surface:'#10131A', background:'#090D16', card:'#151923', card2:'#1B202C', line:'#232A38', bull:'#10B981', bear:'#F87171' } } }
-    };
-  </script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <style>
-    body { font-family: Inter, system-ui, sans-serif; padding-bottom: env(safe-area-inset-bottom); }
-    .font-mono { font-family: "JetBrains Mono", monospace; }
-    .material-symbols-outlined { display:inline-block; width:1em; height:1em; line-height:1!important; overflow:hidden; vertical-align:middle; }
-    .no-scrollbar::-webkit-scrollbar { display:none; }
-    @keyframes jkPulse { 0%{transform:scale(.96);box-shadow:0 0 0 0 rgba(56,189,248,.6)} 70%{transform:scale(1.04);box-shadow:0 0 0 20px rgba(56,189,248,0)} 100%{transform:scale(.96);box-shadow:0 0 0 0 rgba(56,189,248,0)} }
-    .jk-listening { animation: jkPulse 1.3s infinite; }
-  </style>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="JK AI"/>
+<meta name="theme-color" content="#090D16"/>
+<title>JK AI Boss</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400&display=block" rel="stylesheet"/>
+<style>
+body{background:#090D16;color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+.ico{font-family:'Material Symbols Outlined';font-size:20px;line-height:1;display:inline-block;vertical-align:middle}
+.no-sb::-webkit-scrollbar{display:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(56,189,248,.6)}70%{box-shadow:0 0 0 18px rgba(56,189,248,0)}100%{box-shadow:0 0 0 0 rgba(56,189,248,0)}}
+.listening{animation:pulse 1.2s infinite}
+</style>
 </head>
-<body class="bg-background text-slate-100 min-h-screen antialiased">
+<body class="min-h-screen">
 
-<div id="pin-lock-screen" class="hidden fixed inset-0 z-[100] bg-background flex flex-col items-center justify-center p-6">
-  <div class="w-16 h-16 rounded-full bg-gradient-to-tr from-blue-700 to-cyan-400 flex items-center justify-center mb-4 font-bold text-2xl">JK</div>
-  <h2 class="text-lg font-bold">Welcome back, Boss</h2>
-  <p id="pin-hint" class="text-xs text-slate-400 mt-1 mb-5">Enter 4-digit PIN to unlock JK</p>
-  <div class="flex gap-3 mb-6">
-    <div class="pin-dot w-3.5 h-3.5 rounded-full border border-slate-500"></div>
-    <div class="pin-dot w-3.5 h-3.5 rounded-full border border-slate-500"></div>
-    <div class="pin-dot w-3.5 h-3.5 rounded-full border border-slate-500"></div>
-    <div class="pin-dot w-3.5 h-3.5 rounded-full border border-slate-500"></div>
-  </div>
-  <div class="grid grid-cols-3 gap-3 w-64">
-    <button onclick="pinKey('1')" class="h-14 rounded-2xl bg-card border border-line text-xl font-semibold">1</button>
-    <button onclick="pinKey('2')" class="h-14 rounded-2xl bg-card border border-line text-xl font-semibold">2</button>
-    <button onclick="pinKey('3')" class="h-14 rounded-2xl bg-card border border-line text-xl font-semibold">3</button>
-    <button onclick="pinKey('4')" class="h-14 rounded-2xl bg-card border border-line text-xl font-semibold">4</button>
-    <button onclick="pinKey('5')" class="h-14 rounded-2xl bg-card border border-line text-xl font-semibold">5</button>
-    <button onclick="pinKey('6')" class="h-14 rounded-2xl bg-card border border-line text-xl font-semibold">6</button>
-    <button onclick="pinKey('7')" class="h-14 rounded-2xl bg-card border border-line text-xl font-semibold">7</button>
-    <button onclick="pinKey('8')" class="h-14 rounded-2xl bg-card border border-line text-xl font-semibold">8</button>
-    <button onclick="pinKey('9')" class="h-14 rounded-2xl bg-card border border-line text-xl font-semibold">9</button>
-    <div></div>
-    <button onclick="pinKey('0')" class="h-14 rounded-2xl bg-card border border-line text-xl font-semibold">0</button>
-    <button onclick="pinBack()" class="h-14 rounded-2xl bg-card border border-line flex items-center justify-center"><span class="material-symbols-outlined">backspace</span></button>
+<div id="pin-lock" class="hidden fixed inset-0 z-50 bg-[#090D16] flex flex-col items-center justify-center p-6">
+  <div class="w-14 h-14 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center font-bold text-xl mb-3">JK</div>
+  <div class="font-bold text-base">Welcome back, Boss</div>
+  <div id="pin-msg" class="text-xs text-slate-400 mt-1 mb-4">Enter 4-digit PIN</div>
+  <div class="flex gap-3 mb-5"><span class="pd w-3 h-3 rounded-full border border-slate-500"></span><span class="pd w-3 h-3 rounded-full border border-slate-500"></span><span class="pd w-3 h-3 rounded-full border border-slate-500"></span><span class="pd w-3 h-3 rounded-full border border-slate-500"></span></div>
+  <div class="grid grid-cols-3 gap-3 w-56 text-lg font-bold">
+    <button onclick="pk('1')" class="h-12 rounded-xl bg-[#151923] border border-[#232A38]">1</button><button onclick="pk('2')" class="h-12 rounded-xl bg-[#151923] border border-[#232A38]">2</button><button onclick="pk('3')" class="h-12 rounded-xl bg-[#151923] border border-[#232A38]">3</button>
+    <button onclick="pk('4')" class="h-12 rounded-xl bg-[#151923] border border-[#232A38]">4</button><button onclick="pk('5')" class="h-12 rounded-xl bg-[#151923] border border-[#232A38]">5</button><button onclick="pk('6')" class="h-12 rounded-xl bg-[#151923] border border-[#232A38]">6</button>
+    <button onclick="pk('7')" class="h-12 rounded-xl bg-[#151923] border border-[#232A38]">7</button><button onclick="pk('8')" class="h-12 rounded-xl bg-[#151923] border border-[#232A38]">8</button><button onclick="pk('9')" class="h-12 rounded-xl bg-[#151923] border border-[#232A38]">9</button>
+    <span></span><button onclick="pk('0')" class="h-12 rounded-xl bg-[#151923] border border-[#232A38]">0</button><button onclick="pb()" class="h-12 rounded-xl bg-[#151923] border border-[#232A38]">⌫</button>
   </div>
 </div>
 
-<div class="min-h-screen flex flex-col max-w-[430px] mx-auto bg-background relative border-x border-line/50">
+<div class="min-h-screen flex flex-col max-w-[430px] mx-auto relative">
 
-  <!-- TAB 1: JK AI -->
-  <section id="tab-ai" class="tab-view flex-1 flex flex-col pb-24">
-    <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-line px-4 py-3 flex items-center justify-between">
+  <section id="tab-ai" class="tv flex-1 flex flex-col pb-20">
+    <header class="sticky top-0 z-20 bg-[#10131A]/95 border-b border-[#232A38] px-4 py-3 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-700 to-cyan-400 flex items-center justify-center font-bold text-sm">JK</div>
-        <div><h1 class="text-[15px] font-bold leading-tight">JK Assistant</h1><span class="text-[11px] text-cyan-400 font-mono block">At your service, Boss</span></div>
+        <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center font-bold text-sm">JK</div>
+        <div><div class="text-sm font-bold">JK Assistant</div><div class="text-[11px] text-cyan-400">At your service, Boss</div></div>
       </div>
-      <div class="flex items-center gap-2">
-        <button id="tts-btn" onclick="toggleTTS()" class="px-2.5 py-1.5 rounded-lg bg-card border border-line text-[11px] flex items-center gap-1 text-cyan-400">
-          <span class="material-symbols-outlined text-[15px]">volume_up</span><span>Voice On</span>
-        </button>
-        <button onclick="openSettings()" class="p-1.5 rounded-lg bg-card border border-line text-slate-300"><span class="material-symbols-outlined text-[18px]">settings</span></button>
+      <div class="flex gap-2">
+        <button id="tts-btn" onclick="toggleTTS()" class="px-2.5 py-1 rounded-lg bg-[#151923] border border-[#232A38] text-[11px] text-cyan-400">🔊 Voice On</button>
+        <button onclick="openSet()" class="px-2.5 py-1 rounded-lg bg-[#151923] border border-[#232A38] text-xs">⚙️</button>
       </div>
     </header>
     <main class="flex-1 flex flex-col justify-between px-4 py-3 gap-3">
-      <div id="ai-chat" class="flex-1 space-y-3 overflow-y-auto max-h-[52vh] pr-1"></div>
-      <div class="space-y-3 pt-2 border-t border-line">
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          <button onclick="sendMessage('JK')" class="px-3 py-1.5 rounded-full bg-blue-950/70 border border-cyan-500/40 text-xs text-cyan-300 whitespace-nowrap">Say "JK"</button>
-          <button onclick="sendMessage('Aaj ka kaunsa sector up hai?')" class="px-3 py-1.5 rounded-full bg-card border border-line text-xs whitespace-nowrap">Sector Up?</button>
-          <button onclick="sendMessage('Aaj ke top gainer batao')" class="px-3 py-1.5 rounded-full bg-card border border-line text-xs whitespace-nowrap">Top Gainers</button>
-          <button onclick="sendMessage('Reliance ka chart kholo')" class="px-3 py-1.5 rounded-full bg-card border border-line text-xs whitespace-nowrap">Reliance Chart</button>
-          <button onclick="sendMessage('WhatsApp par Hello Boss')" class="px-3 py-1.5 rounded-full bg-card border border-line text-xs whitespace-nowrap">WhatsApp</button>
+      <div id="chat" class="flex-1 space-y-2.5 overflow-y-auto max-h-[52vh]"></div>
+      <div class="space-y-2.5 pt-2 border-t border-[#232A38]">
+        <div class="flex gap-2 overflow-x-auto no-sb text-xs">
+          <button onclick="send('JK')" class="px-3 py-1.5 rounded-full bg-blue-950 border border-cyan-500/40 text-cyan-300 whitespace-nowrap">Say "JK"</button>
+          <button onclick="send('Aaj ka kaunsa sector up hai?')" class="px-3 py-1.5 rounded-full bg-[#151923] border border-[#232A38] whitespace-nowrap">Sector Up?</button>
+          <button onclick="send('Aaj ke top gainer batao')" class="px-3 py-1.5 rounded-full bg-[#151923] border border-[#232A38] whitespace-nowrap">Top Gainers</button>
+          <button onclick="send('Reliance ka chart kholo')" class="px-3 py-1.5 rounded-full bg-[#151923] border border-[#232A38] whitespace-nowrap">Reliance Chart</button>
+          <button onclick="send('WhatsApp par Hello Boss')" class="px-3 py-1.5 rounded-full bg-[#151923] border border-[#232A38] whitespace-nowrap">WhatsApp</button>
         </div>
-        <div class="flex flex-col items-center py-1">
-          <button id="jk-orb" onclick="toggleMic()" class="w-16 h-16 rounded-full bg-gradient-to-tr from-blue-700 via-cyan-500 to-teal-300 text-white flex items-center justify-center shadow-lg shadow-cyan-500/30 active:scale-95 transition">
-            <span class="material-symbols-outlined text-[28px]">mic</span>
-          </button>
-          <span id="mic-status" class="text-[11px] font-mono text-slate-400 mt-2">Tap orb &amp; say "JK" or command</span>
+        <div class="flex flex-col items-center">
+          <button id="orb" onclick="mic()" class="w-16 h-16 rounded-full bg-gradient-to-tr from-blue-600 via-cyan-500 to-teal-300 flex items-center justify-center shadow-lg"><span class="ico text-3xl">mic</span></button>
+          <span id="mst" class="text-[11px] text-slate-400 mt-1.5">Tap orb &amp; say "JK" or command</span>
         </div>
-        <form onsubmit="handleChatSubmit(event)" class="flex items-center gap-2">
-          <input id="ai-input" type="text" placeholder="Bol kar ya likh kar poochiye, Boss..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-card border border-line text-[13px] text-white" />
-          <button type="submit" class="p-2.5 rounded-xl bg-primary text-slate-950 font-semibold"><span class="material-symbols-outlined text-[20px]">send</span></button>
+        <form onsubmit="subChat(event)" class="flex gap-2">
+          <input id="inp" type="text" placeholder="Bol kar ya likh kar poochiye, Boss..." class="flex-1 px-3 py-2.5 rounded-xl bg-[#151923] border border-[#232A38] text-sm text-white outline-none"/>
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-sm">Send</button>
         </form>
       </div>
     </main>
   </section>
 
-  <!-- TAB 2: MARKET -->
-  <section id="tab-market" class="tab-view hidden flex-1 flex flex-col pb-24">
-    <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-line px-4 py-3 flex items-center justify-between">
-      <div><h1 class="text-[15px] font-bold">Original NSE Market</h1><span id="mkt-date" class="text-[11px] font-mono text-slate-400">Loading...</span></div>
-      <button onclick="loadMarket(true)" class="px-2.5 py-1.5 rounded-lg bg-card border border-line text-xs text-cyan-400 flex items-center gap-1"><span class="material-symbols-outlined text-[15px]">refresh</span>Refresh</button>
+  <section id="tab-market" class="tv hidden flex-1 flex flex-col pb-20">
+    <header class="sticky top-0 z-20 bg-[#10131A]/95 border-b border-[#232A38] px-4 py-3 flex justify-between items-center">
+      <div><div class="text-sm font-bold">Original NSE Market</div><div id="mdate" class="text-[11px] text-slate-400">Loading...</div></div>
+      <button onclick="loadMkt(true)" class="px-3 py-1.5 rounded-lg bg-[#151923] border border-[#232A38] text-xs text-cyan-400">Refresh</button>
     </header>
-    <main id="mkt-body" class="px-4 py-4 space-y-4"><div class="py-16 text-center text-slate-400 text-sm">Fetching real NSE prices...</div></main>
+    <main id="mbody" class="p-4 space-y-4"><div class="py-16 text-center text-slate-400 text-sm">Fetching real NSE prices...</div></main>
   </section>
 
-  <!-- TAB 3: CHARTS -->
-  <section id="tab-charts" class="tab-view hidden flex-1 flex flex-col pb-24">
-    <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-line px-4 py-3 space-y-2.5">
-      <div class="flex items-center justify-between">
-        <div>
-          <h1 id="chart-title" class="text-[16px] font-bold">NIFTY 50</h1>
-          <div class="flex items-center gap-2 font-mono text-xs mt-0.5"><span id="chart-ltp" class="font-semibold">--</span><span id="chart-chg" class="text-slate-400">--</span></div>
-        </div>
-        <div class="flex gap-1 bg-card p-1 rounded-lg border border-line">
-          <button onclick="setChartTf('1D')" data-tf="1D" class="tf-btn px-2 py-1 rounded text-[11px] font-mono text-slate-300">1D</button>
-          <button onclick="setChartTf('1W')" data-tf="1W" class="tf-btn px-2 py-1 rounded text-[11px] font-mono text-slate-300">1W</button>
-          <button onclick="setChartTf('1M')" data-tf="1M" class="tf-btn px-2 py-1 rounded text-[11px] font-mono bg-primary text-slate-950 font-bold">1M</button>
-          <button onclick="setChartTf('3M')" data-tf="3M" class="tf-btn px-2 py-1 rounded text-[11px] font-mono text-slate-300">3M</button>
-          <button onclick="setChartTf('1Y')" data-tf="1Y" class="tf-btn px-2 py-1 rounded text-[11px] font-mono text-slate-300">1Y</button>
+  <section id="tab-charts" class="tv hidden flex-1 flex flex-col pb-20">
+    <header class="sticky top-0 z-20 bg-[#10131A]/95 border-b border-[#232A38] px-4 py-3 space-y-2">
+      <div class="flex justify-between items-center">
+        <div><div id="ctitle" class="font-bold text-base">NIFTY 50</div><div class="text-xs font-mono"><span id="cltp">--</span> <span id="cchg"></span></div></div>
+        <div class="flex gap-1 bg-[#151923] p-1 rounded-lg border border-[#232A38] text-[11px]">
+          <button onclick="setTf('1D')" data-tf="1D" class="tf px-2 py-1 rounded">1D</button>
+          <button onclick="setTf('1W')" data-tf="1W" class="tf px-2 py-1 rounded">1W</button>
+          <button onclick="setTf('1M')" data-tf="1M" class="tf px-2 py-1 rounded bg-sky-400 text-slate-950 font-bold">1M</button>
+          <button onclick="setTf('3M')" data-tf="3M" class="tf px-2 py-1 rounded">3M</button>
+          <button onclick="setTf('1Y')" data-tf="1Y" class="tf px-2 py-1 rounded">1Y</button>
         </div>
       </div>
-      <form onsubmit="searchChartSymbol(event)" class="flex gap-2">
-        <input id="chart-search" type="text" placeholder="Search NSE stock (RELIANCE, ZOMATO, HAL)..." class="flex-1 px-3 py-1.5 rounded-lg bg-card border border-line text-xs text-white" />
-        <button type="submit" class="px-3 py-1.5 rounded-lg bg-primary text-slate-950 text-xs font-bold">Load</button>
+      <form onsubmit="goSym(event)" class="flex gap-2">
+        <input id="csym" type="text" placeholder="Search NSE stock (RELIANCE, ZOMATO, HAL)..." class="flex-1 px-3 py-1.5 rounded-lg bg-[#151923] border border-[#232A38] text-xs text-white outline-none"/>
+        <button type="submit" class="px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 text-xs font-bold">Load</button>
       </form>
-      <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
-        <button onclick="openChart('NIFTY 50')" class="px-2.5 py-1 rounded bg-card border border-line text-[11px] font-mono whitespace-nowrap">NIFTY 50</button>
-        <button onclick="openChart('BANK NIFTY')" class="px-2.5 py-1 rounded bg-card border border-line text-[11px] font-mono whitespace-nowrap">BANK NIFTY</button>
-        <button onclick="openChart('RELIANCE')" class="px-2.5 py-1 rounded bg-card border border-line text-[11px] font-mono whitespace-nowrap">RELIANCE</button>
-        <button onclick="openChart('TCS')" class="px-2.5 py-1 rounded bg-card border border-line text-[11px] font-mono whitespace-nowrap">TCS</button>
-        <button onclick="openChart('TATAMOTORS')" class="px-2.5 py-1 rounded bg-card border border-line text-[11px] font-mono whitespace-nowrap">TATAMOTORS</button>
+      <div class="flex gap-1.5 overflow-x-auto no-sb text-[11px]">
+        <button onclick="openChart('NIFTY 50')" class="px-2.5 py-1 rounded bg-[#151923] border border-[#232A38] whitespace-nowrap">NIFTY 50</button>
+        <button onclick="openChart('BANK NIFTY')" class="px-2.5 py-1 rounded bg-[#151923] border border-[#232A38] whitespace-nowrap">BANK NIFTY</button>
+        <button onclick="openChart('RELIANCE')" class="px-2.5 py-1 rounded bg-[#151923] border border-[#232A38] whitespace-nowrap">RELIANCE</button>
+        <button onclick="openChart('TCS')" class="px-2.5 py-1 rounded bg-[#151923] border border-[#232A38] whitespace-nowrap">TCS</button>
+        <button onclick="openChart('TATAMOTORS')" class="px-2.5 py-1 rounded bg-[#151923] border border-[#232A38] whitespace-nowrap">TATAMOTORS</button>
       </div>
     </header>
-    <main class="px-3 py-3 space-y-2">
-      <div id="chart-ohlc" class="text-[11px] font-mono text-slate-400 px-1 flex justify-between"><span>Touch chart for OHLC</span><span id="chart-status"></span></div>
-      <div id="tv-chart" class="w-full h-[380px] rounded-xl border border-line bg-background overflow-hidden"></div>
+    <main class="p-3 space-y-2">
+      <div class="flex justify-between text-[11px] font-mono text-slate-400"><span id="ohlc">Touch chart for OHLC</span><span id="cst"></span></div>
+      <div id="tvc" class="w-full h-[360px] rounded-xl border border-[#232A38] overflow-hidden"></div>
     </main>
   </section>
 
-  <!-- TAB 4: NOTEPAD -->
-  <section id="tab-notepad" class="tab-view hidden flex-1 flex flex-col pb-24">
-    <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-line px-4 py-3 flex items-center justify-between">
-      <div><h1 class="text-[15px] font-bold">Boss Notepad &amp; Tasks</h1><span class="text-[11px] text-slate-400">JK writes reports here</span></div>
-      <button onclick="addManualNote()" class="px-2.5 py-1.5 rounded-lg bg-primary text-slate-950 text-xs font-bold">+ Note</button>
+  <section id="tab-notepad" class="tv hidden flex-1 flex flex-col pb-20">
+    <header class="sticky top-0 z-20 bg-[#10131A]/95 border-b border-[#232A38] px-4 py-3 flex justify-between items-center">
+      <div><div class="text-sm font-bold">Boss Notepad &amp; Tasks</div><div class="text-[11px] text-slate-400">JK writes reports here</div></div>
+      <button onclick="newNote()" class="px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 text-xs font-bold">+ Note</button>
     </header>
-    <main class="px-4 py-4 space-y-5">
-      <div class="bg-card border border-line rounded-xl p-3.5 space-y-2.5">
-        <h2 class="text-xs font-bold uppercase text-cyan-400">Boss Reminders &amp; Tasks</h2>
-        <form onsubmit="addTaskSubmit(event)" class="flex gap-2">
-          <input id="task-input" type="text" placeholder="Add reminder..." class="flex-1 px-3 py-1.5 rounded-lg bg-background border border-line text-xs text-white" />
-          <button type="submit" class="px-3 py-1.5 rounded-lg bg-card2 border border-line text-xs font-semibold text-cyan-300">Add</button>
+    <main class="p-4 space-y-4">
+      <div class="bg-[#151923] border border-[#232A38] rounded-xl p-3 space-y-2">
+        <div class="text-xs font-bold text-cyan-400">REMINDERS &amp; TASKS</div>
+        <form onsubmit="addTask(event)" class="flex gap-2">
+          <input id="tinp" type="text" placeholder="Add reminder..." class="flex-1 px-3 py-1.5 rounded-lg bg-[#090D16] border border-[#232A38] text-xs text-white outline-none"/>
+          <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#1B202C] text-xs text-cyan-300">Add</button>
         </form>
-        <div id="task-list" class="space-y-1.5"></div>
+        <div id="tlist" class="space-y-1 text-xs"></div>
       </div>
-      <div class="space-y-3"><h2 class="text-xs font-bold uppercase text-slate-400">Saved Notes &amp; AI Reports</h2><div id="notes-list" class="space-y-3"></div></div>
+      <div id="nlist" class="space-y-3"></div>
     </main>
   </section>
 
-  <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-40 bg-surface/95 backdrop-blur border-t border-line px-2 py-1.5 grid grid-cols-4">
-    <button onclick="switchTab('ai')" data-tab="ai" class="nav-btn flex flex-col items-center py-1 text-primary"><span class="material-symbols-outlined text-[22px]">mic</span><span class="text-[11px] font-semibold">JK AI</span></button>
-    <button onclick="switchTab('market')" data-tab="market" class="nav-btn flex flex-col items-center py-1 text-slate-400"><span class="material-symbols-outlined text-[22px]">monitoring</span><span class="text-[11px] font-semibold">Market</span></button>
-    <button onclick="switchTab('charts')" data-tab="charts" class="nav-btn flex flex-col items-center py-1 text-slate-400"><span class="material-symbols-outlined text-[22px]">candlestick_chart</span><span class="text-[11px] font-semibold">Charts</span></button>
-    <button onclick="switchTab('notepad')" data-tab="notepad" class="nav-btn flex flex-col items-center py-1 text-slate-400"><span class="material-symbols-outlined text-[22px]">edit_note</span><span class="text-[11px] font-semibold">Notepad</span></button>
+  <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-[#10131A]/95 border-t border-[#232A38] grid grid-cols-4 py-1.5 text-[11px] font-semibold">
+    <button onclick="tab('ai')" data-t="ai" class="nb flex flex-col items-center text-sky-400"><span class="ico">mic</span><span>JK AI</span></button>
+    <button onclick="tab('market')" data-t="market" class="nb flex flex-col items-center text-slate-400"><span class="ico">monitoring</span><span>Market</span></button>
+    <button onclick="tab('charts')" data-t="charts" class="nb flex flex-col items-center text-slate-400"><span class="ico">candlestick_chart</span><span>Charts</span></button>
+    <button onclick="tab('notepad')" data-t="notepad" class="nb flex flex-col items-center text-slate-400"><span class="ico">edit_note</span><span>Notepad</span></button>
   </nav>
 
-  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-    <div class="w-full max-w-[390px] bg-surface border border-line rounded-2xl p-5 space-y-4">
-      <div class="flex items-center justify-between"><h3 class="text-base font-bold">JK Settings</h3><button onclick="closeSettings()" class="p-1 rounded bg-card text-slate-400"><span class="material-symbols-outlined text-[18px]">close</span></button></div>
-      <div class="space-y-1">
-        <label class="text-xs font-semibold text-slate-300 block">Free Gemini API Key</label>
-        <input id="set-gemini-key" type="password" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-lg bg-card border border-line text-xs font-mono text-white" />
+  <div id="set-mod" class="hidden fixed inset-0 z-40 bg-black/75 flex items-center justify-center p-4">
+    <div class="w-full max-w-[380px] bg-[#10131A] border border-[#232A38] rounded-2xl p-5 space-y-3">
+      <div class="flex justify-between items-center"><span class="font-bold">JK Settings</span><button onclick="closeSet()">✕</button></div>
+      <label class="text-xs text-slate-300 block">Free Gemini API Key</label>
+      <input id="gkey" type="password" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-lg bg-[#151923] border border-[#232A38] text-xs text-white"/>
+      <label class="text-xs text-slate-300 block pt-1">4-Digit PIN Lock (optional)</label>
+      <div class="flex gap-2">
+        <input id="gpin" type="password" maxlength="4" inputmode="numeric" placeholder="e.g. 1234" class="flex-1 px-3 py-2 rounded-lg bg-[#151923] border border-[#232A38] text-xs text-white"/>
+        <button onclick="localStorage.removeItem('jk_pin');document.getElementById('gpin').value=''" class="px-3 rounded-lg bg-[#1B202C] text-xs">Clear</button>
       </div>
-      <div class="space-y-1 pt-2 border-t border-line">
-        <label class="text-xs font-semibold text-slate-300 block">4-Digit PIN Lock (optional)</label>
-        <div class="flex gap-2">
-          <input id="set-pin" type="password" maxlength="4" inputmode="numeric" placeholder="e.g. 1234" class="flex-1 px-3 py-2 rounded-lg bg-card border border-line text-xs font-mono text-white" />
-          <button onclick="removePin()" class="px-3 py-2 rounded-lg bg-card2 text-xs text-slate-300">Remove</button>
-        </div>
-      </div>
-      <button onclick="saveSettings()" class="w-full py-2.5 rounded-xl bg-primary text-slate-950 font-bold text-xs">Save Settings</button>
+      <button onclick="saveSet()" class="w-full py-2.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-xs">Save Settings</button>
     </div>
-  </div>
-
-  <div id="preview-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex flex-col p-3">
-    <div class="flex items-center justify-between bg-surface px-4 py-2.5 rounded-t-xl border border-line">
-      <span class="text-xs font-bold text-cyan-400">Live UI Preview</span>
-      <button onclick="document.getElementById('preview-modal').classList.add('hidden')" class="px-2.5 py-1 rounded bg-card text-xs">Close</button>
-    </div>
-    <iframe id="preview-frame" sandbox="allow-scripts" class="flex-1 w-full bg-white rounded-b-xl border-x border-b border-line"></iframe>
   </div>
 </div>
 
 <script>
-  var chatHistory = [], ttsEnabled = true, recognition = null, isListening = false;
-  var marketData = null, mktSubTab = 'GAINERS', currentChartSym = 'NIFTY 50', currentChartTf = '1M';
-  var tvChart = null, tvCandle = null, tvVol = null, pinBuffer = '', codeStore = [];
+window.onerror = function(m){ addMsg('ai', 'Error: ' + m); };
+var hist=[], tts=true, rec=null, listen=false, mkt=null, mtab='GAINERS', cSym='NIFTY 50', cTf='1M', chart=null, candle=null, vol=null, pbuf='';
+if(localStorage.getItem('jk_pin')) document.getElementById('pin-lock').classList.remove('hidden');
+function pk(d){ if(pbuf.length>=4)return; pbuf+=d; updP(); if(pbuf.length===4){ if(pbuf===localStorage.getItem('jk_pin')){document.getElementById('pin-lock').classList.add('hidden');pbuf='';updP();}else{document.getElementById('pin-msg').textContent='Wrong PIN!';pbuf='';setTimeout(updP,300);} } }
+function pb(){ pbuf=pbuf.slice(0,-1); updP(); }
+function updP(){ document.querySelectorAll('.pd').forEach(function(e,i){ e.className='pd w-3 h-3 rounded-full border '+(i<pbuf.length?'bg-cyan-400 border-cyan-400':'border-slate-500'); }); }
 
-  function initPinLock() {
-    var p = localStorage.getItem('jk_pin');
-    if (p && p.length === 4) document.getElementById('pin-lock-screen').classList.remove('hidden');
-  }
-  function pinKey(d) {
-    if (pinBuffer.length >= 4) return;
-    pinBuffer += d; updatePinDots();
-    if (pinBuffer.length === 4) {
-      if (pinBuffer === localStorage.getItem('jk_pin')) {
-        document.getElementById('pin-lock-screen').classList.add('hidden');
-        pinBuffer = ''; updatePinDots();
-      } else {
-        document.getElementById('pin-hint').textContent = 'Wrong PIN, Boss!';
-        pinBuffer = ''; setTimeout(updatePinDots, 300);
-      }
-    }
-  }
-  function pinBack() { pinBuffer = pinBuffer.slice(0, -1); updatePinDots(); }
-  function updatePinDots() {
-    document.querySelectorAll('.pin-dot').forEach(function(dot, i) {
-      dot.className = 'pin-dot w-3.5 h-3.5 rounded-full border ' + (i < pinBuffer.length ? 'bg-cyan-400 border-cyan-400' : 'border-slate-500');
-    });
-  }
+function tab(t){
+  document.querySelectorAll('.tv').forEach(function(e){ e.classList.add('hidden'); });
+  document.getElementById('tab-'+t).classList.remove('hidden');
+  document.querySelectorAll('.nb').forEach(function(b){ b.className='nb flex flex-col items-center '+(b.getAttribute('data-t')===t?'text-sky-400':'text-slate-400'); });
+  if(t==='market'&&!mkt) loadMkt(false);
+  if(t==='charts') setTimeout(function(){ loadChart(cSym,cTf); },60);
+  if(t==='notepad'){ rNotes(); rTasks(); }
+}
+function toggleTTS(){ tts=!tts; document.getElementById('tts-btn').textContent=tts?'🔊 Voice On':'🔇 Muted'; if(!tts&&'speechSynthesis'in window) speechSynthesis.cancel(); }
+function speak(txt,cb){
+  if(!tts||!('speechSynthesis'in window)){ if(cb)cb(); return; }
+  speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(txt.replace(/[*#<>_]/g,' ').slice(0,400));
+  u.lang='hi-IN'; u.onend=function(){if(cb)cb();}; u.onerror=function(){if(cb)cb();};
+  speechSynthesis.speak(u);
+}
+function mic(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition, orb=document.getElementById('orb'), st=document.getElementById('mst');
+  if(!SR){ st.textContent='Mic unsupported — type below, Boss'; return; }
+  if(listen&&rec){ rec.stop(); return; }
+  rec=new SR(); rec.lang='en-IN';
+  rec.onstart=function(){ listen=true; orb.classList.add('listening'); st.textContent='Sun raha hoon Boss...'; };
+  rec.onresult=function(e){ send(e.results[0][0].transcript); };
+  rec.onerror=function(){ st.textContent='Mic error — type below'; };
+  rec.onend=function(){ listen=false; orb.classList.remove('listening'); st.textContent='Tap orb & say "JK" or command'; };
+  rec.start();
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function addMsg(role,html,extra){
+  var b=document.getElementById('chat'), d=document.createElement('div');
+  d.className='flex '+(role==='user'?'justify-end':'justify-start');
+  d.innerHTML='<div class="max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13px] '+(role==='user'?'bg-blue-700 text-white':'bg-[#151923] border border-[#232A38]')+'">'+html+(extra||'')+'</div>';
+  b.appendChild(d); b.scrollTop=b.scrollHeight;
+}
+function subChat(e){ e.preventDefault(); var i=document.getElementById('inp'), v=i.value.trim(); if(!v)return; i.value=''; send(v); }
+function send(txt){
+  if(!txt||!txt.trim())return;
+  addMsg('user',esc(txt)); hist.push({role:'user',text:txt});
+  if(/yaad dilana|remind|task/i.test(txt)) addTaskVal(txt);
+  var b=document.getElementById('chat'), ld=document.createElement('div');
+  ld.className='text-xs text-slate-400'; ld.textContent='JK soch raha hai, Boss...';
+  b.appendChild(ld); b.scrollTop=b.scrollHeight;
+  fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:txt,history:hist,apiKey:localStorage.getItem('jk_gemini_key')||''})})
+  .then(function(r){return r.json();})
+  .then(function(d){
+    ld.remove(); var rep=d.reply||'Ji Boss!'; hist.push({role:'ai',text:rep});
+    var ex='';
+    if(d.action&&d.action.url) ex+='<br/><a href="'+d.action.url+'" target="_blank" class="mt-2 inline-block px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 font-bold text-xs">'+esc(d.action.label)+'</a>';
+    if(d.note&&d.note.content){ saveN(d.note.title||'JK Report',d.note.content); ex+='<div class="mt-1.5 text-[11px] text-emerald-400">✓ Saved to Boss Notepad</div>'; }
+    if(d.chartSymbol) ex+='<br/><button onclick="openChart(\''+d.chartSymbol+'\')" class="mt-2 px-3 py-1 rounded-lg bg-[#1B202C] border border-cyan-500/40 text-cyan-300 text-xs">Open '+esc(d.chartSymbol)+' Chart</button>';
+    addMsg('ai',esc(rep).replace(/\n/g,'<br/>'),ex);
+    if(d.chartSymbol) setTimeout(function(){openChart(d.chartSymbol);},600);
+    speak(rep,function(){ if(d.wake) setTimeout(mic,250); });
+  }).catch(function(){ ld.remove(); addMsg('ai','Boss, server connect nahi hua.'); });
+}
 
-  function switchTab(tab) {
-    document.querySelectorAll('.tab-view').forEach(function(el) { el.classList.add('hidden'); });
-    document.getElementById('tab-' + tab).classList.remove('hidden');
-    document.querySelectorAll('.nav-btn').forEach(function(btn) {
-      var on = btn.getAttribute('data-tab') === tab;
-      btn.className = 'nav-btn flex flex-col items-center py-1 ' + (on ? 'text-primary' : 'text-slate-400');
-    });
-    if (tab === 'market' && !marketData) loadMarket(false);
-    if (tab === 'charts') setTimeout(function() { loadChart(currentChartSym, currentChartTf); }, 60);
-    if (tab === 'notepad') { renderNotes(); renderTasks(); }
-  }
+function loadMkt(f){
+  var mb=document.getElementById('mbody'); mb.innerHTML='<div class="py-16 text-center text-slate-400 text-sm">Fetching real NSE prices...</div>';
+  fetch('/api/market'+(f?'?refresh=true':'')).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+  .then(function(d){ mkt=d; document.getElementById('mdate').textContent='Real NSE • '+d.date; renderMkt(); })
+  .catch(function(e){ mb.innerHTML='<div class="py-12 text-center text-red-400 text-sm">'+e.message+'</div>'; });
+}
+function setMt(t){ mtab=t; renderMkt(); }
+function renderMkt(){
+  var d=mkt; if(!d)return;
+  var h='<div class="grid grid-cols-3 gap-2">'+d.indices.map(function(i){
+    return '<div onclick="openChart(\''+i.name+'\')" class="bg-[#151923] border border-[#232A38] rounded-xl p-2.5"><div class="text-[10px] text-slate-400 truncate">'+i.name+'</div><div class="font-mono text-xs font-bold mt-1">'+Number(i.ltp).toLocaleString('en-IN')+'</div><div class="font-mono text-[11px] '+(i.pos?'text-emerald-400':'text-red-400')+'">'+(i.pos?'+':'')+i.chgPct+'%</div></div>';
+  }).join('')+'</div>';
+  h+='<div><div class="text-xs font-bold text-slate-400 mb-2">REAL SECTORS</div><div class="grid grid-cols-2 gap-2">'+d.sectors.map(function(s){
+    var c=s.tone==='bull'?'border-emerald-500/40 text-emerald-300':(s.tone==='bear'?'border-red-500/40 text-red-300':'border-[#232A38]');
+    return '<div class="px-3 py-2 rounded-xl bg-[#151923] border '+c+' flex justify-between text-xs"><span>'+s.name+'</span><span class="font-mono">'+(s.avgChg>=0?'+':'')+s.avgChg+'%</span></div>';
+  }).join('')+'</div></div>';
+  h+='<div class="grid grid-cols-3 gap-1 bg-[#151923] p-1 rounded-xl border border-[#232A38] text-xs font-bold">'+['GAINERS','LOSERS','ACTIVE'].map(function(t){
+    return '<button onclick="setMt(\''+t+'\')" class="py-1.5 rounded-lg '+(mtab===t?'bg-sky-400 text-slate-950':'text-slate-400')+'">'+(t==='GAINERS'?'Gainers':(t==='LOSERS'?'Losers':'Active'))+'</button>';
+  }).join('')+'</div>';
+  var rows=mtab==='GAINERS'?d.gainers:(mtab==='LOSERS'?d.losers:d.active);
+  h+='<div class="bg-[#151923] border border-[#232A38] rounded-xl divide-y divide-[#232A38] px-3">'+rows.map(function(s){
+    return '<div onclick="openChart(\''+s.sym+'\')" class="py-2.5 flex justify-between"><div><div class="text-sm font-semibold">'+s.sym+'</div><div class="text-[11px] text-slate-400">'+s.sector+' • '+s.vol+'</div></div><div class="text-right font-mono"><div class="text-sm">₹'+Number(s.ltp).toLocaleString('en-IN')+'</div><div class="text-xs '+(s.pos?'text-emerald-400':'text-red-400')+'">'+(s.pos?'+':'')+s.chgPct+'%</div></div></div>';
+  }).join('')+'</div>';
+  document.getElementById('mbody').innerHTML=h;
+}
 
-  function toggleTTS() {
-    ttsEnabled = !ttsEnabled;
-    document.getElementById('tts-btn').innerHTML = ttsEnabled
-      ? '<span class="material-symbols-outlined text-[15px]">volume_up</span><span>Voice On</span>'
-      : '<span class="material-symbols-outlined text-[15px] text-slate-400">volume_off</span><span class="text-slate-400">Muted</span>';
-    if (!ttsEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
-  }
+function openChart(s){ cSym=s; tab('charts'); }
+function setTf(t){ cTf=t; document.querySelectorAll('.tf').forEach(function(b){ b.className='tf px-2 py-1 rounded '+(b.getAttribute('data-tf')===t?'bg-sky-400 text-slate-950 font-bold':''); }); loadChart(cSym,cTf); }
+function goSym(e){ e.preventDefault(); var v=document.getElementById('csym').value.trim(); if(v){ cSym=v.toUpperCase(); loadChart(cSym,cTf); } }
+function loadChart(s,t){
+  var box=document.getElementById('tvc'), st=document.getElementById('cst'); st.textContent='Loading...';
+  fetch('/api/chart/'+encodeURIComponent(s)+'?tf='+t).then(function(r){if(!r.ok)throw new Error('Not found');return r.json();})
+  .then(function(d){
+    st.textContent=d.tf; document.getElementById('ctitle').textContent=d.displaySymbol;
+    document.getElementById('cltp').textContent='₹'+Number(d.ltp).toLocaleString('en-IN');
+    var c=document.getElementById('cchg'); c.textContent=(d.pos?'+':'')+d.chg+' ('+(d.pos?'+':'')+d.chgPct+'%)';
+    c.className=d.pos?'text-emerald-400':'text-red-400';
+    if(!chart){
+      chart=LightweightCharts.createChart(box,{width:box.clientWidth||370,height:360,layout:{background:{color:'#090D16'},textColor:'#94A3B8'},grid:{vertLines:{color:'#151923'},horzLines:{color:'#151923'}},timeScale:{borderColor:'#232A38',timeVisible:true}});
+      candle=chart.addCandlestickSeries({upColor:'#10B981',downColor:'#F87171',borderVisible:false,wickUpColor:'#10B981',wickDownColor:'#F87171'});
+      vol=chart.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:''});
+      vol.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}});
+      chart.subscribeCrosshairMove(function(p){ var b=p&&p.seriesData&&p.seriesData.get(candle); if(b) document.getElementById('ohlc').textContent='O:'+b.open+' H:'+b.high+' L:'+b.low+' C:'+b.close; });
+    } else chart.applyOptions({width:box.clientWidth||370});
+    candle.setData(d.candles); vol.setData(d.volumes); chart.timeScale().fitContent();
+  }).catch(function(e){ st.textContent=e.message; });
+}
 
-  function speakText(text, afterSpeak) {
-    if (!ttsEnabled || !('speechSynthesis' in window)) { if (afterSpeak) afterSpeak(); return; }
-    window.speechSynthesis.cancel();
-    var bt3 = String.fromCharCode(96, 96, 96);
-    var stripRe = new RegExp(bt3 + '[\\s\\S]*?' + bt3, 'g');
-    var clean = text.replace(stripRe, ' Maine code likh diya hai. ').replace(/[*#<>_]/g, ' ').trim();
-    var u = new SpeechSynthesisUtterance(clean.slice(0, 420));
-    u.lang = 'hi-IN'; u.rate = 1.02;
-    u.onend = function() { if (afterSpeak)
+function getN(){ return JSON.parse(localStorage.getItem('jk_notes')||'[]'); }
+function saveN(t,c){ var n=getN(); n.unshift({id:Date.now(),t:t,c:c,tm:new Date().toLocaleString()}); localStorage.setItem('jk_notes',JSON.stringify(n.slice(0,40))); rNotes(); }
+function newNote(){ var t=prompt('Title:'); if(!t)return; var c=prompt('Note:'); if(c!==null)saveN(t,c); }
+function delN(id){ localStorage.setItem('jk_notes',JSON.stringify(getN().filter(function(x){return x.id!==id;}))); rNotes(); }
+function shN(id){ var n=getN().find(function(x){return x.id===id;}); if(n) window.open('https://wa.me/?text='+encodeURIComponent(n.t+'\n'+n.c),'_blank'); }
+function rNotes(){
+  var n=getN();
+  document.getElementById('nlist').innerHTML=n.length?n.map(function(x){
+    return '<div class="bg-[#151923] border border-[#232A38] rounded-xl p-3 space-y-1"><div class="flex justify-between"><div><div class="text-sm font-bold">'+esc(x.t)+'</div><div class="text-[10px] text-slate-400">'+x.tm+'</div></div><div class="flex gap-2 text-xs"><button onclick="shN('+x.id+')" class="text-emerald-400">Share</button><button onclick="delN('+x.id+')" class="text-red-400">Del</button></div></div><pre class="text-xs text-slate-200 whitespace-pre-wrap font-sans">'+esc(x.c)+'</pre></div>';
+  }).join(''):'<div class="text-xs text-slate-400 text-center py-6 bg-[#151923] border border-[#232A38] rounded-xl">Abhi koi note nahi hai Boss.</div>';
+}
+function getT(){ return JSON.parse(localStorage.getItem('jk_tasks')||'[]'); }
+function addTaskVal(v){ var t=getT(); t.unshift({id:Date.now(),v:v,d:false}); localStorage.setItem('jk_tasks',JSON.stringify(t)); rTasks(); }
+function addTask(e){ e.preventDefault(); var i=document.getElementById('tinp'); if(i.value.trim()){addTaskVal(i.value.trim());i.value='';} }
+function togT(id){ localStorage.setItem('jk_tasks',JSON.stringify(getT().map(function(x){if(x.id===id)x.d=!x.d;return x;}))); rTasks(); }
+function delT(id){ localStorage.setItem('jk_tasks',JSON.stringify(getT().filter(function(x){return x.id!==id;}))); rTasks(); }
+function rTasks(){
+  var t=getT();
+  document.getElementById('tlist').innerHTML=t.length?t.map(function(x){
+    return '<div class="flex justify-between py-1"><label class="flex gap-2 flex-1"><input type="checkbox" '+(x.d?'checked':'')+' onchange="togT('+x.id+')"/><span class="'+(x.d?'line-through text-slate-500':'')+'">'+esc(x.v)+'</span></label><button onclick="delT('+x.id+')" class="text-slate-500">✕</button></div>';
+  }).join(''):'<div class="text-slate-500">No reminders yet.</div>';
+}
+function openSet(){ document.getElementById('gkey').value=localStorage.getItem('jk_gemini_key')||''; document.getElementById('gpin').value=localStorage.getItem('jk_pin')||''; document.getElementById('set-mod').classList.remove('hidden'); }
+function closeSet(){ document.getElementById('set-mod').classList.add('hidden'); }
+function saveSet(){ var k=document.getElementById('gkey').value.trim(), p=document.getElementById('gpin').value.trim(); k?localStorage.setItem('jk_gemini_key',k):localStorage.removeItem('jk_gemini_key'); if(/^\d{4}$/.test(p))localStorage.setItem('jk_pin',p); closeSet(); }
+
+addMsg('ai','Haan Boss, haazir hoon! Main <strong>JK</strong> hoon. Mic Orb dabakar boliye ya neeche likh kar kuch bhi poochiye.');
+rNotes(); rTasks();
+</script>
+</body>
+</html>
