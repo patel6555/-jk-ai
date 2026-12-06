@@ -42,6 +42,19 @@ SECTORS = {
 STOCK_TO_SECTOR = {sym: sec for sec, syms in SECTORS.items() for sym in syms}
 ALL_NSE_TICKERS = [f"{sym}.NS" for sym in STOCK_TO_SECTOR.keys()]
 
+SITE_URLS = {
+    "nse": ("NSE India", "https://www.nseindia.com", "nseindia.com"),
+    "bse": ("BSE India", "https://www.bseindia.com", "bseindia.com"),
+    "screener": ("Screener.in", "https://www.screener.in", "screener.in"),
+    "moneycontrol": ("Moneycontrol", "https://www.moneycontrol.com", "moneycontrol.com"),
+    "tradingview": ("TradingView", "https://in.tradingview.com", "tradingview.com"),
+    "google": ("Google", "https://www.google.com", ""),
+    "youtube": ("YouTube", "https://www.youtube.com", "youtube.com"),
+    "amazon": ("Amazon India", "https://www.amazon.in", "amazon.in"),
+    "flipkart": ("Flipkart", "https://www.flipkart.com", "flipkart.com"),
+    "instagram": ("Instagram", "https://www.instagram.com", "instagram.com"),
+}
+
 WEB_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
@@ -378,42 +391,45 @@ def api_web_search(q: str):
 class AIRequest(BaseModel):
     message: str
     history: list[dict] = []
+    memory: list[str] = []
     apiKey: str = ""
 
 
-def build_local_fallback_and_actions(msg: str, market_ctx, web_ctx, search_ctx: list):
-    low = msg.lower().strip()
-    action = None
-    chart_sym = None
-    note = None
-
+def detect_site_action(msg: str) -> tuple[dict | None, str]:
+    low = msg.lower()
     if "whatsapp" in low:
-        clean_msg = re.sub(r".*whatsapp\s*(par|pe|on|to|mein)?", "", msg, flags=re.I).strip()
-        q = urllib.parse.quote(clean_msg or "Hello")
-        action = {"label": "Open WhatsApp", "icon": "chat", "url": f"https://wa.me/?text={q}"}
-    elif "youtube" in low:
-        q = re.sub(r".*youtube\s*(par|pe|on|search|play|chalao|kholo)?", "", msg, flags=re.I).strip()
-        yt_url = f"https://www.youtube.com/results?search_query={urllib.parse.quote(q)}" if q else "https://www.youtube.com"
-        action = {"label": f"Open YouTube ({q or 'Home'})", "icon": "play_circle", "url": yt_url}
-    elif "tradingview" in low:
-        sym = "NSE:NIFTY"
-        for s in STOCK_TO_SECTOR.keys():
-            if s.lower() in low:
-                sym = f"NSE:{s}"
-                break
-        tv_url = f"https://www.tradingview.com/chart/?symbol={urllib.parse.quote(sym)}"
-        action = {"label": f"Open TradingView ({sym})", "icon": "candlestick_chart", "url": tv_url}
-    elif "map" in low or "direction" in low or "rasta" in low:
+        clean = re.sub(r".*whatsapp\s*(par|pe|on|to|mein)?", "", msg, flags=re.I).strip()
+        q = urllib.parse.quote(clean or "Hello")
+        return {"label": "Open WhatsApp", "url": f"https://wa.me/?text={q}"}, ""
+    if "map" in low or "direction" in low or "rasta" in low:
         q = re.sub(r".*(maps?|direction|rasta)\s*(par|pe|to|of|dikhao|kholo)?", "", msg, flags=re.I).strip()
-        m_url = f"https://maps.google.com/?q={urllib.parse.quote(q or 'India')}"
-        action = {"label": "Open Google Maps", "icon": "map", "url": m_url}
-    elif "call " in low:
+        return {"label": "Open Google Maps", "url": f"https://maps.google.com/?q={urllib.parse.quote(q or 'India')}"}, ""
+    if "call " in low:
         nums = re.findall(r"\+?\d[\d\s-]{7,14}", msg)
         if nums:
             tel = re.sub(r"[\s-]", "", nums[0])
-            action = {"label": f"Call {tel}", "icon": "call", "url": f"tel:{tel}"}
+            return {"label": f"Call {tel}", "url": f"tel:{tel}"}, ""
 
-    if any(w in low for w in ["chart", "candle", "graph"]) and not action:
+    for key, (label, url, domain) in SITE_URLS.items():
+        if key in low:
+            # Check if user wants to search inside that site or just open it
+            if any(w in low for w in ["dhundh", "search", "find", "check", "batao", "kya"]):
+                if key == "google":
+                    q = re.sub(r"(google|par|pe|mein|se|dhundho|dhundh|search|karo|batao)", " ", low).strip()
+                    q_url = f"https://www.google.com/search?q={urllib.parse.quote(q or msg)}"
+                    return {"label": "Open on Google", "url": q_url}, q or msg
+                return {"label": f"Open {label}", "url": url}, f"site:{domain} {msg}" if domain else msg
+            return {"label": f"Open {label}", "url": url}, ""
+    return None, ""
+
+
+def build_local_fallback_and_actions(msg: str, market_ctx, web_ctx, search_ctx: list, site_action):
+    low = msg.lower().strip()
+    action = site_action
+    chart_sym = None
+    note = None
+
+    if any(w in low for w in ["chart", "candle", "graph"]) and not (action and "tradingview" in action["label"].lower()):
         if "bank" in low and "nifty" in low:
             chart_sym = "^NSEBANK"
         elif "nifty" in low:
@@ -428,40 +444,42 @@ def build_local_fallback_and_actions(msg: str, market_ctx, web_ctx, search_ctx: 
                 if words:
                     chart_sym = words[0]
 
-    reply = ""
+    reply_parts = []
+    note_parts = []
+
     if web_ctx:
-        note = {"title": f"Web Summary: {web_ctx['title'][:45]}", "content": web_ctx["content"][:800]}
-        reply = (
-            f"Boss, maine yeh website padh li hai ({web_ctx['title']}). "
-            f"Short mein: {web_ctx['content'][:300]}... "
-            "Maine summary aapke Boss Notepad par bhi likh diya hai."
+        note = {"title": f"Web Summary: {web_ctx['title'][:40]}", "content": web_ctx["content"][:900]}
+        reply_parts.append(
+            f"Boss, maine yeh website padh li hai ({web_ctx['title']}): "
+            f"{web_ctx['content'][:280]}... Summary Notepad par likh diya hai."
         )
-    elif market_ctx:
-        if "sector" in low:
-            lines = [
-                f"{s['name']}: {'+' if s['avgChg'] >= 0 else ''}{s['avgChg']}% ({s['adv']} Up / {s['dec']} Down)"
-                for s in market_ctx["sectors"]
-            ]
-            top_s = market_ctx["sectors"][0]
-            sign = "+" if top_s["avgChg"] >= 0 else ""
-            note = {"title": f"Sector Report ({market_ctx['date']})", "content": "\n".join(lines)}
-            reply = (
-                f"Boss, {market_ctx['date']} ke real NSE data ke hisaab se sabse upar "
-                f"{top_s['name']} sector hai ({sign}{top_s['avgChg']}%). "
-                "Poore sectors ki list aapke Boss Notepad par likh di hai!"
-            )
-        elif "gainer" in low:
-            g5 = market_ctx["gainers"][:5]
-            lines = [f"{g['sym']}: ₹{g['ltp']} (+{g['chgPct']}%)" for g in g5]
-            names = ", ".join([f"{g['sym']} (+{g['chgPct']}%)" for g in g5[:3]])
-            note = {"title": f"Top Gainers ({market_ctx['date']})", "content": "\n".join(lines)}
-            reply = f"Boss, aaj ke top gainers hain: {names}. Poori list Boss Notepad par save kar di hai."
-        elif "loser" in low:
-            l5 = market_ctx["losers"][:5]
-            lines = [f"{l['sym']}: ₹{l['ltp']} ({l['chgPct']}%)" for l in l5]
-            names = ", ".join([f"{l['sym']} ({l['chgPct']}%)" for l in l5[:3]])
-            note = {"title": f"Top Losers ({market_ctx['date']})", "content": "\n".join(lines)}
-            reply = f"Boss, aaj ke top losers hain: {names}. Notepad par note kar diya hai."
+
+    if market_ctx:
+        asked_sector = "sector" in low
+        asked_gainer = "gainer" in low or "ganer" in low
+        asked_loser = "loser" in low
+
+        if asked_sector or asked_gainer or asked_loser:
+            if asked_gainer:
+                g5 = market_ctx["gainers"][:5]
+                g_txt = "\n".join([f"{i+1}. {g['sym']}: ₹{g['ltp']} (+{g['chgPct']}%)" for i, g in enumerate(g5)])
+                reply_parts.append("Top 5 Gainers:\n" + g_txt)
+                note_parts.append("TOP 5 GAINERS:\n" + g_txt)
+            if asked_loser:
+                l5 = market_ctx["losers"][:5]
+                l_txt = "\n".join([f"{i+1}. {l['sym']}: ₹{l['ltp']} ({l['chgPct']}%)" for i, l in enumerate(l5)])
+                reply_parts.append("Top 5 Losers:\n" + l_txt)
+                note_parts.append("TOP 5 LOSERS:\n" + l_txt)
+            if asked_sector:
+                s_txt = "\n".join([
+                    f"- {s['name']}: {'+' if s['avgChg'] >= 0 else ''}{s['avgChg']}% ({s['adv']} Up / {s['dec']} Dn)"
+                    for s in market_ctx["sectors"]
+                ])
+                reply_parts.append("Sectors:\n" + s_txt)
+                note_parts.append("SECTORS:\n" + s_txt)
+
+            note = {"title": f"Market Report ({market_ctx['date']})", "content": "\n\n".join(note_parts)}
+            reply_parts.insert(0, f"Ji Boss! Yeh raha {market_ctx['date']} ka real NSE data (Notepad par bhi save kar diya hai):")
         else:
             matched = next((s for s in market_ctx["allStocks"] if s["sym"].lower() in low), None)
             if matched:
@@ -475,25 +493,33 @@ def build_local_fallback_and_actions(msg: str, market_ctx, web_ctx, search_ctx: 
                         f"Vol: {matched['vol']}"
                     ),
                 }
-                reply = (
-                    f"Boss, {matched['sym']} ka price ₹{matched['ltp']} hai ({sign}{matched['chgPct']}%). "
+                reply_parts.append(
+                    f"Boss, {matched['sym']} ₹{matched['ltp']} par hai ({sign}{matched['chgPct']}%). "
                     f"High ₹{matched['high']} aur Low ₹{matched['low']} raha."
                 )
-            else:
+            elif "briefing" in low or "morning" in low or "market" in low or "nifty" in low:
                 nifty = next((i for i in market_ctx["indices"] if i["name"] == "NIFTY 50"), None)
+                top_s = market_ctx["sectors"][0]
+                g1 = market_ctx["gainers"][0]
                 if nifty:
                     sign = "+" if nifty["chgPct"] >= 0 else ""
-                    reply = (
-                        f"Boss, NIFTY 50 ₹{nifty['ltp']} par hai ({sign}{nifty['chgPct']}%). "
-                        f"Top sector {market_ctx['sectors'][0]['name']} hai."
+                    reply_parts.append(
+                        f"Boss, NIFTY 50 ₹{nifty['ltp']} ({sign}{nifty['chgPct']}%) par hai. "
+                        f"Top sector {top_s['name']} ({top_s['avgChg']}%) aur Top Gainer {g1['sym']} (+{g1['chgPct']}%) hai."
                     )
-    elif search_ctx:
-        lines = [f"- {r['title']}: {r['snippet']}" for r in search_ctx[:4]]
-        note = {"title": f"Search: {msg[:35]}", "content": "\n".join(lines)}
-        reply = f"Boss, maine live web search kiya. Sabse upar result hai: {search_ctx[0]['title']}. Details Notepad par likh di hain."
 
+    if search_ctx and not reply_parts:
+        lines = [f"• {r['title']}\n  {r['snippet']}" for r in search_ctx[:4]]
+        note = {"title": f"Search: {msg[:35]}", "content": "\n\n".join(lines)}
+        reply_parts.append(
+            f"Boss, maine search kar liya! Top results:\n" +
+            "\n".join([f"{i+1}. {r['title']}" for i, r in enumerate(search_ctx[:3])]) +
+            "\n(Full details Boss Notepad par save kar di hain!)"
+        )
+
+    reply = "\n\n".join(reply_parts)
     if action and not reply:
-        reply = f"Ji Boss! {action['label']} open karne ke liye button taiyaar hai, bas tap kijiye."
+        reply = f"Ji Boss! {action['label']} open karne ke liye button taiyaar hai, tap kijiye."
     if chart_sym and not reply:
         reply = f"Ji Boss! {chart_sym} ka live Candlestick Chart khol raha hoon."
 
@@ -514,8 +540,25 @@ def api_ai(req: AIRequest):
             "action": None,
             "chartSymbol": None,
             "note": None,
+            "remember": None,
         }
 
+    # Memory save ("Yaad rakhna...")
+    remember_fact = None
+    if low.startswith(("yaad rakhna", "yaad rakh", "remember")):
+        fact = re.sub(r"^(yaad rakhna|yaad rakh|remember)\s*(ki|that|:)?", "", msg, flags=re.I).strip()
+        if fact:
+            remember_fact = fact
+            return {
+                "reply": f"Ji Boss, maine hamesha ke liye yaad rakh liya: {fact}",
+                "wake": False,
+                "action": None,
+                "chartSymbol": None,
+                "note": None,
+                "remember": remember_fact,
+            }
+
+    site_action, site_search_q = detect_site_action(msg)
     market_ctx = None
     web_ctx = None
     search_ctx = []
@@ -527,25 +570,33 @@ def api_ai(req: AIRequest):
         except Exception:
             pass
 
-    market_words = ["market", "nifty", "banknifty", "sector", "gainer", "loser", "stock", "share", "chart", "candle", "price"]
+    market_words = [
+        "market", "nifty", "banknifty", "sector", "gainer", "ganer",
+        "loser", "stock", "share", "chart", "candle", "price", "briefing", "morning"
+    ]
     if any(w in low for w in market_words) or any(s.lower() in low for s in STOCK_TO_SECTOR.keys()):
         try:
             market_ctx = fetch_real_market()
         except Exception:
             pass
 
-    search_words = ["search", "news", "kya hua", "who", "what", "latest", "today", "aaj", "website", "google", "batao"]
-    if not urls and not market_ctx and any(w in low for w in search_words):
-        search_ctx = search_web(msg)
+    if site_search_q:
+        search_ctx = search_web(site_search_q)
+    elif not urls and not market_ctx:
+        search_words = ["search", "dhundh", "news", "kya", "who", "what", "latest", "today", "aaj", "batao", "rate", "price"]
+        if any(w in low for w in search_words) or len(msg.split()) >= 3:
+            search_ctx = search_web(msg)
 
-    fallback_reply, action, chart_sym, note = build_local_fallback_and_actions(msg, market_ctx, web_ctx, search_ctx)
+    fallback_reply, action, chart_sym, note = build_local_fallback_and_actions(
+        msg, market_ctx, web_ctx, search_ctx, site_action
+    )
 
     gemini_key = (req.apiKey or "").strip() or os.environ.get("GEMINI_API_KEY", "").strip()
     if not gemini_key:
         if not fallback_reply:
             fallback_reply = (
-                "Boss, basic tools chal rahe hain, lekin har sawal ka human-like AI jawab "
-                "paane ke liye Settings mein apna free Gemini API Key daal dein!"
+                "Boss, basic tools chal rahe hain! Har sawal ka full human AI jawab "
+                "paane ke liye Settings mein apna free Gemini API Key daal dein."
             )
         return {
             "reply": fallback_reply,
@@ -553,30 +604,30 @@ def api_ai(req: AIRequest):
             "action": action,
             "chartSymbol": chart_sym,
             "note": note,
-            "mode": "local-tools",
+            "remember": remember_fact,
         }
 
     ctx_parts = []
+    if req.memory:
+        ctx_parts.append("BOSS PERSONAL MEMORY:\n" + "\n".join(f"- {m}" for m in req.memory[-15:]))
     if market_ctx:
         ctx_parts.append(
             f"REAL NSE MARKET DATA ({market_ctx['date']}):\n"
             f"Indices: {market_ctx['indices']}\n"
             f"Sectors: {market_ctx['sectors']}\n"
             f"Top 5 Gainers: {market_ctx['gainers'][:5]}\n"
-            f"Top 5 Losers: {market_ctx['losers'][:5]}\n"
-            f"Breadth: {market_ctx['breadth']}"
+            f"Top 5 Losers: {market_ctx['losers'][:5]}"
         )
     if web_ctx:
         ctx_parts.append(f"WEBPAGE ({web_ctx['url']} - {web_ctx['title']}):\n{web_ctx['content']}")
     if search_ctx:
-        ctx_parts.append(f"WEB SEARCH RESULTS:\n{search_ctx}")
+        ctx_parts.append(f"LIVE WEB/GOOGLE SEARCH RESULTS:\n{search_ctx}")
 
-    system_prompt = """You are JK, Boss's loyal Siri/Jarvis-style personal AI assistant.
-ALWAYS address the user naturally as 'Boss'.
-Speak like a warm, sharp human in natural Hinglish/Hindi matching Boss's language.
-Keep spoken answers clear and concise (2 to 5 sentences) unless Boss asks for detailed code or a long note.
-NEVER invent or fake stock prices or numbers; ONLY quote exact numbers from REAL CONTEXT.
-If Boss asks for HTML/CSS/JS/Python code or UI design, include clean code inside ```html or ``` code blocks."""
+    system_prompt = """You are JK, Boss's loyal futuristic Ultron/Jarvis-style AI assistant.
+ALWAYS call the user 'Boss'. Speak like a sharp, warm human in Hinglish/Hindi matching Boss's language.
+If Boss asks for multiple things (like Top 5 Gainers + Top 5 Losers + Sectors), give ALL requested items clearly!
+NEVER fake stock numbers; ONLY use exact numbers from REAL CONTEXT.
+If Boss asks for code/UI, wrap it in ```html or ``` blocks."""
 
     user_prompt = msg
     if ctx_parts:
@@ -586,7 +637,7 @@ If Boss asks for HTML/CSS/JS/Python code or UI design, include clean code inside
     contents = []
     for h in req.history[-6:]:
         role = "model" if h.get("role") == "ai" else "user"
-        txt = re.sub(r"<[^>]*>", "", h.get("text", ""))[:600]
+        txt = re.sub(r"<[^>]*>", "", h.get("text", ""))[:500]
         if txt:
             contents.append({"role": role, "parts": [{"text": txt}]})
     contents.append({"role": "user", "parts": [{"text": user_prompt}]})
@@ -605,8 +656,8 @@ If Boss asks for HTML/CSS/JS/Python code or UI design, include clean code inside
         g_json = g_resp.json()
         ai_text = g_json["candidates"][0]["content"]["parts"][0]["text"]
 
-        if not note and any(w in low for w in ["note", "likh", "notepad", "save"]):
-            note = {"title": f"JK Note: {msg[:35]}", "content": ai_text[:900]}
+        if not note and any(w in low for w in ["note", "likh", "notepad", "list", "banao", "gainer", "loser", "sector"]):
+            note = {"title": f"JK Report: {msg[:35]}", "content": ai_text[:1000]}
 
         return {
             "reply": ai_text,
@@ -614,7 +665,7 @@ If Boss asks for HTML/CSS/JS/Python code or UI design, include clean code inside
             "action": action,
             "chartSymbol": chart_sym,
             "note": note,
-            "mode": "gemini-2.5-flash",
+            "remember": remember_fact,
         }
     except Exception:
         return {
@@ -623,5 +674,5 @@ If Boss asks for HTML/CSS/JS/Python code or UI design, include clean code inside
             "action": action,
             "chartSymbol": chart_sym,
             "note": note,
-            "mode": "fallback",
+            "remember": remember_fact,
         }
