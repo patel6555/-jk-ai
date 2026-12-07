@@ -4,3 +4,5 @@ yfinance
 pandas
 requests
 beautifulsoup4
+edge-tts
+youtube-transcript-api
