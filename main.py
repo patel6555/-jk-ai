@@ -1,288 +1,406 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+import gc
+import io
+import json
 import os
 import re
+import threading
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-from bs4 import BeautifulSoup
+import edge_tts
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 import pandas as pd
 from pydantic import BaseModel
 import requests
 import yfinance as yf
 
-app = FastAPI(title="JK Personal AI")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MARKET_CACHE = {"ts": 0.0, "data": None}
-CACHE_TTL = 180
+app = FastAPI(title="JK Cloud F&O + Boss Setup AI")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
-SECTORS = {
-    "IT": ["TCS", "INFY", "HCLTECH", "WIPRO", "TECHM", "PERSISTENT"],
-    "Bank": ["HDFCBANK", "ICICIBANK", "SBIN", "KOTAKBANK", "AXISBANK", "INDUSINDBK"],
-    "Auto": ["MARUTI", "TATAMOTORS", "M&M", "BAJAJ-AUTO", "EICHERMOT", "TVSMOTOR"],
-    "Pharma": ["SUNPHARMA", "CIPLA", "DRREDDY", "DIVISLAB", "LUPIN", "ZYDUSLIFE"],
-    "Metal": ["TATASTEEL", "JSWSTEEL", "HINDALCO", "VEDL", "JINDALSTEL"],
-    "FMCG": ["ITC", "HINDUNILVR", "NESTLEIND", "BRITANNIA", "TATACONSUM"],
-    "Energy": ["RELIANCE", "ONGC", "NTPC", "POWERGRID", "BPCL"],
-    "Realty": ["DLF", "GODREJPROP", "LODHA", "OBEROIRLTY", "PRESTIGE"],
+TECH_CACHE = {"ts": 0.0, "tech": {}}
+LIVE_CACHE = {"ts": 0.0, "data": None}
+SCAN_LOCK = threading.Lock()
+
+NIFTY50_SET = {
+    "RELIANCE","TCS","HDFCBANK","ICICIBANK","INFY","SBIN","BHARTIARTL","ITC","LT","AXISBANK",
+    "KOTAKBANK","MARUTI","TATAMOTORS","M&M","SUNPHARMA","CIPLA","TATASTEEL","JSWSTEEL","HINDALCO",
+    "ULTRACEMCO","BAJFINANCE","NTPC","ONGC","WIPRO","HCLTECH","TITAN","ASIANPAINT","BAJAJ-AUTO",
+    "EICHERMOT","HEROMOTOCO","DRREDDY","HINDUNILVR","NESTLEIND","BRITANNIA","TATACONSUM",
+    "POWERGRID","BPCL","INDUSINDBK","ADANIPORTS","TRENT","BEL","SHRIRAMFIN","JIOFIN","TECHM","GRASIM"
 }
 
-STOCK_TO_SECTOR = {sym: sec for sec, syms in SECTORS.items() for sym in syms}
-ALL_NSE_TICKERS = [f"{sym}.NS" for sym in STOCK_TO_SECTOR.keys()]
-
-SITE_URLS = {
-    "nse": ("NSE India", "https://www.nseindia.com", "nseindia.com"),
-    "bse": ("BSE India", "https://www.bseindia.com", "bseindia.com"),
-    "screener": ("Screener.in", "https://www.screener.in", "screener.in"),
-    "moneycontrol": ("Moneycontrol", "https://www.moneycontrol.com", "moneycontrol.com"),
-    "tradingview": ("TradingView", "https://in.tradingview.com", "tradingview.com"),
-    "google": ("Google", "https://www.google.com", ""),
-    "youtube": ("YouTube", "https://www.youtube.com", "youtube.com"),
-    "amazon": ("Amazon India", "https://www.amazon.in", "amazon.in"),
-    "flipkart": ("Flipkart", "https://www.flipkart.com", "flipkart.com"),
-    "instagram": ("Instagram", "https://www.instagram.com", "instagram.com"),
+FNO_SECTORS = {
+    "PSU BANK": ["SBIN","BANKBARODA","BANKINDIA","PNB","CANBK","INDIANB","UNIONBANK","MAHABANK"],
+    "PVT BANK": ["HDFCBANK","ICICIBANK","AXISBANK","KOTAKBANK","INDUSINDBK","FEDERALBNK","IDFCFIRSTB","RBLBANK","BANDHANBNK","AUBANK"],
+    "IT": ["TCS","INFY","HCLTECH","WIPRO","TECHM","LTIM","PERSISTENT","COFORGE","MPHASIS","LTTS","OFSS","KPITTECH","TATAELXSI"],
+    "AUTO": ["MARUTI","TATAMOTORS","M&M","BAJAJ-AUTO","EICHERMOT","HEROMOTOCO","TVSMOTOR","ASHOKLEY","BHARATFORG","MOTHERSON","EXIDEIND","SONACOMS"],
+    "PHARMA": ["SUNPHARMA","CIPLA","DRREDDY","DIVISLAB","LUPIN","AUROPHARMA","TORNTPHARM","ALKEM","BIOCON","ZYDUSLIFE","GLENMARK","LAURUSLABS","APOLLOHOSP"],
+    "METAL": ["TATASTEEL","JSWSTEEL","HINDALCO","VEDL","JINDALSTEL","NMDC","SAIL","NATIONALUM","HINDCOPPER","APLAPOLLO"],
+    "FMCG": ["ITC","HINDUNILVR","NESTLEIND","BRITANNIA","TATACONSUM","DABUR","GODREJCP","MARICO","COLPAL","VBL","UBL","UNITDSPR"],
+    "ENERGY": ["RELIANCE","ONGC","NTPC","POWERGRID","BPCL","IOC","GAIL","TATAPOWER","ADANIGREEN","ADANIENSOL","JSWENERGY","NHPC","IGL","PETRONET"],
+    "REALTY": ["DLF","GODREJPROP","LODHA","OBEROIRLTY","PRESTIGE","PHOENIXLTD","BRIGADE"],
+    "CEMENT": ["ULTRACEMCO","AMBUJACEM","ACC","SHREECEM","DALBHARAT","JKCEMENT","RAMCOCEM"],
+    "FIN SERVICE": ["BAJFINANCE","BAJAJFINSV","JIOFIN","CHOLAFIN","SHRIRAMFIN","MUTHOOTFIN","HDFCLIFE","SBILIFE","ICICIPRULI","PFC","RECLTD","IRFC","LICHSGFIN","LTF"],
+    "CAPITAL MKT": ["BSE","CDSL","MCX","ANGELONE","CAMS","KFINTECH","IEX"],
+    "DEFENCE & INFRA": ["HAL","BEL","MAZDOCK","LT","BHEL","SIEMENS","ABB","CUMMINSIND","CGPOWER","RVNL","IRCTC","CONCOR","ADANIPORTS","GMRAIRPORT"],
+    "CHEMICALS": ["TATACHEM","SRF","PIIND","AARTIIND","NAVINFLUOR","DEEPAKNTR","ATUL","UPL"],
+    "CONSR DURBL": ["TITAN","DIXON","KAYNES","VOLTAS","HAVELLS","CROMPTON","BLUESTARCO","ASIANPAINT","PIDILITIND","TRENT","POLYCAB","KEI"],
+    "MEDIA & TELECOM": ["BHARTIARTL","INDUSTOWER","IDEA","TATACOMM","ZEEL","PVRINOX","SUNTV"],
 }
 
-WEB_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
-        "AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1"
-    )
+SECTOR_OF = {s: sec for sec, syms in FNO_SECTORS.items() for s in syms}
+ALL_FNO_SYMS = sorted(SECTOR_OF.keys())
+
+OFFICIAL_INDICES = [
+    ("^NSEI", "NIFTY 50"), ("^NSEBANK", "NIFTY BANK"), ("^CNXPSUBANK", "PSU BANK"),
+    ("^CNXIT", "NIFTY IT"), ("^CNXAUTO", "NIFTY AUTO"), ("^CNXPHARMA", "NIFTY PHARMA"),
+    ("^CNXMETAL", "NIFTY METAL"), ("^CNXFMCG", "NIFTY FMCG"), ("^CNXREALTY", "NIFTY REALTY"),
+    ("^CNXENERGY", "NIFTY ENERGY"), ("^CNXINFRA", "NIFTY INFRA"), ("^CNXMEDIA", "NIFTY MEDIA"),
+    ("^CNXCMDT", "COMMODITIES"), ("^CNXCONSUM", "CONSUMPTION"), ("^CNXMIDCAP", "MIDCAP 100"),
+    ("^INDIAVIX", "INDIA VIX"),
+]
+
+CHART_ALIASES = {
+    "NIFTY": ("^NSEI", "NIFTY 50"), "NIFTY 50": ("^NSEI", "NIFTY 50"),
+    "NIFTY BANK": ("^NSEBANK", "NIFTY BANK"), "BANKNIFTY": ("^NSEBANK", "NIFTY BANK"), "BANK NIFTY": ("^NSEBANK", "NIFTY BANK"),
+    "PSU BANK": ("^CNXPSUBANK", "NIFTY PSU BANK"), "NIFTY PSU BANK": ("^CNXPSUBANK", "NIFTY PSU BANK"),
+    "NIFTY IT": ("^CNXIT", "NIFTY IT"), "IT": ("^CNXIT", "NIFTY IT"),
+    "NIFTY AUTO": ("^CNXAUTO", "NIFTY AUTO"), "AUTO": ("^CNXAUTO", "NIFTY AUTO"),
+    "NIFTY PHARMA": ("^CNXPHARMA", "NIFTY PHARMA"), "PHARMA": ("^CNXPHARMA", "NIFTY PHARMA"),
+    "NIFTY METAL": ("^CNXMETAL", "NIFTY METAL"), "METAL": ("^CNXMETAL", "NIFTY METAL"),
+    "NIFTY FMCG": ("^CNXFMCG", "NIFTY FMCG"), "FMCG": ("^CNXFMCG", "NIFTY FMCG"),
+    "NIFTY REALTY": ("^CNXREALTY", "NIFTY REALTY"), "REALTY": ("^CNXREALTY", "NIFTY REALTY"),
+    "NIFTY ENERGY": ("^CNXENERGY", "NIFTY ENERGY"), "ENERGY": ("^CNXENERGY", "NIFTY ENERGY"),
+    "NIFTY INFRA": ("^CNXINFRA", "NIFTY INFRA"), "NIFTY MEDIA": ("^CNXMEDIA", "NIFTY MEDIA"),
+    "COMMODITIES": ("^CNXCMDT", "COMMODITIES"), "CONSUMPTION": ("^CNXCONSUM", "CONSUMPTION"),
+    "MIDCAP 100": ("^CNXMIDCAP", "MIDCAP 100"), "INDIA VIX": ("^INDIAVIX", "INDIA VIX"),
+    "CEMENT": ("ULTRACEMCO.NS", "ULTRACEMCO (Cement)"),
 }
 
 
-def fmt_vol(qty: float) -> str:
-    if qty >= 1e7:
-        return f"{qty / 1e7:.2f}Cr"
-    if qty >= 1e5:
-        return f"{qty / 1e5:.2f}L"
-    if qty >= 1e3:
-        return f"{qty / 1e3:.1f}K"
-    return str(int(qty))
+def is_market_open_ist() -> bool:
+    ist = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    if ist.weekday() >= 5:
+        return False
+    return (9, 15) <= (ist.hour, ist.minute) <= (15, 30)
 
 
-def normalize_yf_symbol(raw: str) -> tuple[str, str]:
-    s = raw.strip().upper()
-    aliases = {
-        "NIFTY": "^NSEI",
-        "NIFTY 50": "^NSEI",
-        "NIFTY50": "^NSEI",
-        "^NSEI": "^NSEI",
-        "BANKNIFTY": "^NSEBANK",
-        "BANK NIFTY": "^NSEBANK",
-        "^NSEBANK": "^NSEBANK",
-        "VIX": "^INDIAVIX",
-        "INDIAVIX": "^INDIAVIX",
-        "INDIA VIX": "^INDIAVIX",
-        "^INDIAVIX": "^INDIAVIX",
+def calc_rsi(series, period=14):
+    if len(series) < period + 2:
+        return 50.0
+    delta = series.diff()
+    gain = delta.clip(lower=0).rolling(period).mean()
+    loss = (-delta.clip(upper=0)).rolling(period).mean()
+    rs = gain / loss.replace(0, 1e-9)
+    val = (100 - (100 / (1 + rs))).iloc[-1]
+    return round(float(val), 1) if pd.notna(val) else 50.0
+
+
+def download_batched(tickers, period, interval="1d"):
+    frames = {}
+    for i in range(0, len(tickers), 55):
+        chunk = tickers[i:i + 55]
+        try:
+            df = yf.download(chunk, period=period, interval=interval, group_by="ticker", auto_adjust=False, threads=True, progress=False)
+            if isinstance(df.columns, pd.MultiIndex):
+                for sym in set(df.columns.get_level_values(0)):
+                    frames[sym] = df[sym]
+            elif len(chunk) == 1:
+                frames[chunk[0]] = df
+        except Exception:
+            continue
+    return frames
+
+
+def update_tech_cache():
+    frames = download_batched([f"{s}.NS" for s in ALL_FNO_SYMS], "3mo")
+    tech = {}
+    for s in ALL_FNO_SYMS:
+        t = f"{s}.NS"
+        if t not in frames:
+            continue
+        try:
+            sub = frames[t].dropna(subset=["Close", "High"])
+            if len(sub) < 5:
+                continue
+            avg_v = float(sub["Volume"].iloc[-21:-1].mean()) if len(sub) >= 21 else float(sub["Volume"].mean())
+            h3m = float(sub["High"].iloc[:-1].max())
+            ema20 = float(sub["Close"].ewm(span=20).mean().iloc[-1])
+            rsi14 = calc_rsi(sub["Close"])
+            tech[s] = {"avgVol": avg_v, "high3m": round(h3m, 2), "ema20": round(ema20, 2), "rsi": rsi14}
+        except Exception:
+            continue
+    if tech:
+        TECH_CACHE["ts"], TECH_CACHE["tech"] = time.time(), tech
+    gc.collect()
+
+
+def refresh_live_data():
+    if not SCAN_LOCK.acquire(blocking=False):
+        return LIVE_CACHE["data"]
+    try:
+        tech = TECH_CACHE["tech"]
+        idx_tickers = [x[0] for x in OFFICIAL_INDICES]
+        stk_tickers = [f"{s}.NS" for s in ALL_FNO_SYMS]
+        frames = download_batched(idx_tickers + stk_tickers, "5d")
+        tdate = datetime.now().strftime("%Y-%m-%d")
+
+        indices = []
+        for sym, nm in OFFICIAL_INDICES:
+            if sym not in frames:
+                continue
+            try:
+                sub = frames[sym].dropna(subset=["Close"])
+                if len(sub) >= 2:
+                    ltp, prev = float(sub["Close"].iloc[-1]), float(sub["Close"].iloc[-2])
+                    chg = round(ltp - prev, 2)
+                    pct = round((chg / prev) * 100, 2) if prev else 0.0
+                    if sym == "^NSEI":
+                        tdate = str(sub.index[-1])[:10]
+                    indices.append({"sym": sym, "name": nm, "ltp": round(ltp, 2), "chg": chg, "chgPct": pct, "pos": chg >= 0})
+            except Exception:
+                continue
+
+        stocks = []
+        for s in ALL_FNO_SYMS:
+            t = f"{s}.NS"
+            if t not in frames:
+                continue
+            try:
+                sub = frames[t].dropna(subset=["Close", "High", "Low"])
+                if len(sub) < 2:
+                    continue
+                ltp, prev = float(sub["Close"].iloc[-1]), float(sub["Close"].iloc[-2])
+                hi, lo = float(sub["High"].iloc[-1]), float(sub["Low"].iloc[-1])
+                pdh, pdl = round(float(sub["High"].iloc[-2]), 2), round(float(sub["Low"].iloc[-2]), 2)
+                vol = float(sub["Volume"].iloc[-1]) if "Volume" in sub.columns else 0.0
+                tc = tech.get(s, {"avgVol": vol, "high3m": hi, "ema20": ltp, "rsi": 50.0})
+                vx = round(vol / tc["avgVol"], 2) if tc["avgVol"] > 0 else 1.0
+                chg = round(ltp - prev, 2)
+                pct = round((chg / prev) * 100, 2) if prev else 0.0
+                nbrk = ltp >= (tc["high3m"] * 0.97)
+                score = (pct * 1.5) + (vx * 2.0) + (3.0 if nbrk else 0) + (2.0 if ltp > tc["ema20"] else 0)
+                bear_score = (-pct * 1.5) + (vx * 1.8) + (2.0 if ltp < tc["ema20"] else 0) + (2.0 if tc["rsi"] < 45 else 0)
+                stocks.append({
+                    "sym": s, "sector": SECTOR_OF[s], "ltp": round(ltp, 2), "chg": chg, "chgPct": pct,
+                    "pos": chg >= 0, "volX": vx, "dayHigh": round(hi, 2), "dayLow": round(lo, 2),
+                    "pdh": pdh, "pdl": pdl, "high3m": tc["high3m"], "ema20": tc["ema20"],
+                    "rsi": tc["rsi"], "nearBrk": nbrk, "score": round(score, 2), "bearScore": round(bear_score, 2)
+                })
+            except Exception:
+                continue
+
+        old = LIVE_CACHE["data"]
+        if old and len(stocks) < len(old["stocks"]) * 0.7:
+            return old
+
+        adv = sum(1 for x in stocks if x["chgPct"] > 0.05)
+        dec = sum(1 for x in stocks if x["chgPct"] < -0.05)
+        unch = len(stocks) - adv - dec
+        tot_ad = max(adv + dec, 1)
+
+        n50 = [x for x in stocks if x["sym"] in NIFTY50_SET]
+        n_adv = sum(1 for x in n50 if x["chgPct"] > 0.05)
+        n_dec = sum(1 for x in n50 if x["chgPct"] < -0.05)
+
+        sectors = []
+        for sec_name, syms in FNO_SECTORS.items():
+            ss = sorted([x for x in stocks if x["sym"] in syms], key=lambda k: k["chgPct"], reverse=True)
+            if not ss:
+                continue
+            avg_chg = round(sum(x["chgPct"] for x in ss) / len(ss), 2)
+            s_adv = sum(1 for x in ss if x["chgPct"] > 0.05)
+            s_dec = sum(1 for x in ss if x["chgPct"] < -0.05)
+            sectors.append({"name": sec_name, "avgChg": avg_chg, "adv": s_adv, "dec": s_dec, "pos": avg_chg >= 0, "stocks": ss})
+        sectors.sort(key=lambda x: x["avgChg"], reverse=True)
+
+        mkt_open = is_market_open_ist()
+        payload = {
+            "date": tdate,
+            "marketOpen": mkt_open,
+            "updatedAt": datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%H:%M:%S") + (" IST LIVE" if mkt_open else " (Closed)"),
+            "fnoBreadth": {"adv": adv, "dec": dec, "unch": unch, "total": len(stocks), "advPct": round((adv / tot_ad) * 100)},
+            "niftyBreadth": {"adv": n_adv, "dec": n_dec, "bias": "BULLISH" if n_adv >= n_dec else "BEARISH"},
+            "indices": indices,
+            "sectors": sectors,
+            "stocks": stocks,
+        }
+        LIVE_CACHE["ts"], LIVE_CACHE["data"] = time.time(), payload
+        gc.collect()
+        return payload
+    finally:
+        SCAN_LOCK.release()
+
+
+def _bg_loop():
+    try:
+        refresh_live_data()
+        update_tech_cache()
+        refresh_live_data()
+    except Exception:
+        pass
+    while True:
+        time.sleep(5 if is_market_open_ist() else 60)
+        if time.time() - TECH_CACHE["ts"] > 900:
+            try:
+                update_tech_cache()
+            except Exception:
+                pass
+        if is_market_open_ist() or LIVE_CACHE["data"] is None:
+            try:
+                refresh_live_data()
+            except Exception:
+                pass
+
+
+@app.on_event("startup")
+def start_bg():
+    threading.Thread(target=_bg_loop, daemon=True).start()
+
+
+def run_live_scan(force=False):
+    if force or LIVE_CACHE["data"] is None:
+        return refresh_live_data()
+    return LIVE_CACHE["data"]
+
+
+def scan_boss_setup():
+    data = run_live_scan()
+    if not data or not data["sectors"]:
+        return {"bias": "NEUTRAL", "matches": [], "nearMatches": []}
+
+    nb = data.get("niftyBreadth", {"adv": 0, "dec": 0, "bias": "BULLISH"})
+    top_secs = data["sectors"][:2]
+    weak_secs = list(reversed(data["sectors"][-2:]))
+
+    candidates = []
+    for sec in top_secs:
+        for st in sec["stocks"]:
+            if st["ltp"] > st.get("pdh", st["ltp"]) and abs(st["chgPct"]) <= 6.0:
+                candidates.append((st, "BULL"))
+    for sec in weak_secs:
+        for st in sec["stocks"]:
+            if st["ltp"] < st.get("pdl", st["ltp"]) and abs(st["chgPct"]) <= 6.0:
+                if all(x[0]["sym"] != st["sym"] for x in candidates):
+                    candidates.append((st, "BEAR"))
+
+    frames = download_batched([f"{c[0]['sym']}.NS" for c in candidates], "2d", interval="5m") if candidates else {}
+    matches, near_matches = [], []
+
+    for c, side in candidates:
+        t = f"{c['sym']}.NS"
+        if t not in frames:
+            continue
+        try:
+            df = frames[t].dropna(subset=["Open", "High", "Low", "Close", "Volume"])
+            if len(df) < 5:
+                continue
+            last_day = df.index[-1].date()
+            tdf = df[df.index.date == last_day]
+            if len(tdf) < 4:
+                continue
+
+            vols = tdf["Volume"].values
+            opens, closes = tdf["Open"].values, tdf["Close"].values
+            highs, lows = tdf["High"].values, tdf["Low"].values
+
+            start_i = max(3, len(tdf) - 4)
+            for i in range(len(tdf) - 1, start_i - 1, -1):
+                v = float(vols[i])
+                if v <= 0:
+                    continue
+                prev_min = float(vols[:i].min())
+                is_red, is_green = closes[i] < opens[i], closes[i] > opens[i]
+                opp_ok = is_red if side == "BULL" else is_green
+                if not opp_ok:
+                    continue
+
+                hi_p, lo_p = round(float(highs[i]), 2), round(float(lows[i]), 2)
+                entry = hi_p if side == "BULL" else lo_p
+                sl = lo_p if side == "BULL" else hi_p
+                risk = round(abs(entry - sl), 2)
+                ctime = str(tdf.index[i])[11:16]
+                lvl_tag = f">PDH ₹{c['pdh']}" if side == "BULL" else f"<PDL ₹{c['pdl']}"
+
+                if v <= prev_min:
+                    matches.append({**c, "pattern": f"3 {lvl_tag} + LowVol({int(v)}) {'Red' if is_red else 'Green'}", "side": side, "entry": entry, "sl": sl, "risk": risk, "candleTime": ctime})
+                    break
+                elif v <= prev_min * 1.25:
+                    near_matches.append({**c, "pattern": f"{lvl_tag} + NearLowVol {'Red' if is_red else 'Green'}", "side": side, "entry": entry, "sl": sl, "risk": risk, "candleTime": ctime})
+                    break
+        except Exception:
+            continue
+
+    if not matches and not near_matches:
+        for c, side in candidates[:12]:
+            lvl_tag = f">PDH ₹{c['pdh']}" if side == "BULL" else f"<PDL ₹{c['pdl']}"
+            near_matches.append({
+                **c, "pattern": f"Watch {lvl_tag} (Wait LowVol)",
+                "side": side, "entry": c["dayHigh"] if side == "BULL" else c["dayLow"],
+                "sl": c["ema20"], "risk": round(abs(c["ltp"] - c["ema20"]), 2), "candleTime": "LIVE"
+            })
+
+    return {
+        "date": data["date"], "updatedAt": data["updatedAt"], "niftyBreadth": nb,
+        "strongSector": top_secs[0], "weakSector": weak_secs[0],
+        "matches": matches, "nearMatches": near_matches[:12],
     }
-    if s in aliases:
-        yf_sym = aliases[s]
-        names = {"^NSEI": "NIFTY 50", "^NSEBANK": "BANK NIFTY", "^INDIAVIX": "INDIA VIX"}
-        return yf_sym, names[yf_sym]
+
+
+def get_yt_transcript(url: str):
+    m = re.search(r"(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})", url)
+    if not m:
+        return ""
+    vid = m.group(1)
+    try:
+        from youtube_transcript_api import YouTubeTranscriptApi
+        api = YouTubeTranscriptApi()
+        try:
+            tr = api.list(vid).find_transcript(["hi", "en", "en-IN"])
+            return " ".join([getattr(x, "text", "") for x in tr.fetch()])[:6000]
+        except Exception:
+            for tr in api.list(vid):
+                return " ".join([getattr(x, "text", "") for x in tr.fetch()])[:6000]
+    except Exception:
+        return ""
+
+
+def fetch_news():
+    news = []
+    try:
+        q = urllib.parse.quote_plus('(Nifty OR Sensex OR RBI OR "stock market" OR stocks) India when:2d')
+        r = requests.get(f"https://news.google.com/rss/search?q={q}&hl=en-IN&gl=IN&ceid=IN:en", headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+        root = ET.fromstring(r.content)
+        for item in root.findall(".//item"):
+            t = item.findtext("title", "")
+            if any(bad in t.lower() for bad in ["share price today", "scanx", "live bse/nse"]):
+                continue
+            news.append(t)
+            if len(news) >= 5:
+                break
+    except Exception:
+        pass
+    return news
+
+
+def norm_sym(raw: str):
+    s = raw.strip().upper()
+    if s in CHART_ALIASES:
+        return CHART_ALIASES[s]
     if s.startswith("^") or s.endswith(".NS") or s.endswith(".BO"):
         return s, s.replace(".NS", "").replace(".BO", "")
     return f"{s}.NS", s
 
 
-def fetch_real_market(force: bool = False) -> dict:
-    now = time.time()
-    if not force and MARKET_CACHE["data"] is not None and (now - MARKET_CACHE["ts"] < CACHE_TTL):
-        return MARKET_CACHE["data"]
-
-    indices_map = {"^NSEI": "NIFTY 50", "^NSEBANK": "BANK NIFTY", "^INDIAVIX": "INDIA VIX"}
-    indices_out = []
-    trade_date = datetime.now().strftime("%Y-%m-%d")
-
-    idx_df = yf.download(
-        list(indices_map.keys()),
-        period="5d",
-        interval="1d",
-        group_by="ticker",
-        auto_adjust=False,
-        threads=True,
-        progress=False,
-    )
-
-    for yf_sym, name in indices_map.items():
-        try:
-            if isinstance(idx_df.columns, pd.MultiIndex):
-                sub = idx_df[yf_sym].dropna(subset=["Close"])
-            else:
-                sub = idx_df.dropna(subset=["Close"])
-            if len(sub) >= 1:
-                ltp = float(sub["Close"].iloc[-1])
-                prev = float(sub["Close"].iloc[-2]) if len(sub) >= 2 else float(sub["Open"].iloc[-1])
-                chg = ltp - prev
-                chg_pct = (chg / prev) * 100.0 if prev else 0.0
-                trade_date = str(sub.index[-1])[:10]
-                indices_out.append({
-                    "sym": yf_sym,
-                    "name": name,
-                    "ltp": round(ltp, 2),
-                    "chg": round(chg, 2),
-                    "chgPct": round(chg_pct, 2),
-                    "pos": chg_pct >= 0,
-                })
-        except Exception:
-            continue
-
-    stk_df = yf.download(
-        ALL_NSE_TICKERS,
-        period="5d",
-        interval="1d",
-        group_by="ticker",
-        auto_adjust=False,
-        threads=True,
-        progress=False,
-    )
-
-    stocks_out = []
-    top_lvl = set(stk_df.columns.get_level_values(0)) if isinstance(stk_df.columns, pd.MultiIndex) else set()
-
-    for sym_ns in ALL_NSE_TICKERS:
-        if sym_ns not in top_lvl:
-            continue
-        try:
-            sub = stk_df[sym_ns].dropna(subset=["Close"])
-            if len(sub) < 1:
-                continue
-            ltp = float(sub["Close"].iloc[-1])
-            prev = float(sub["Close"].iloc[-2]) if len(sub) >= 2 else float(sub["Open"].iloc[-1])
-            if prev <= 0:
-                continue
-            chg_pct = ((ltp - prev) / prev) * 100.0
-            vol = float(sub["Volume"].iloc[-1]) if "Volume" in sub.columns else 0.0
-            clean_sym = sym_ns.replace(".NS", "")
-            stocks_out.append({
-                "sym": clean_sym,
-                "sector": STOCK_TO_SECTOR.get(clean_sym, "NSE"),
-                "open": round(float(sub["Open"].iloc[-1]), 2),
-                "high": round(float(sub["High"].iloc[-1]), 2),
-                "low": round(float(sub["Low"].iloc[-1]), 2),
-                "ltp": round(ltp, 2),
-                "prev": round(prev, 2),
-                "chgPct": round(chg_pct, 2),
-                "pos": chg_pct >= 0,
-                "volRaw": vol,
-                "vol": fmt_vol(vol),
-            })
-        except Exception:
-            continue
-
-    if not stocks_out and not indices_out:
-        raise HTTPException(status_code=503, detail="Live market feed unavailable right now.")
-
-    adv = sum(1 for s in stocks_out if s["chgPct"] > 0.05)
-    dec = sum(1 for s in stocks_out if s["chgPct"] < -0.05)
-    unch = len(stocks_out) - adv - dec
-    ad_ratio = round(adv / max(dec, 1), 2)
-
-    sectors_out = []
-    for sec_name, syms in SECTORS.items():
-        sec_stocks = [s for s in stocks_out if s["sym"] in syms]
-        if not sec_stocks:
-            continue
-        avg_chg = round(sum(s["chgPct"] for s in sec_stocks) / len(sec_stocks), 2)
-        s_adv = sum(1 for s in sec_stocks if s["chgPct"] > 0.05)
-        s_dec = sum(1 for s in sec_stocks if s["chgPct"] < -0.05)
-        tone = "bull" if avg_chg > 0.15 else ("bear" if avg_chg < -0.15 else "neutral")
-        sectors_out.append({
-            "name": sec_name,
-            "avgChg": avg_chg,
-            "adv": s_adv,
-            "dec": s_dec,
-            "tone": tone,
-        })
-    sectors_out.sort(key=lambda x: x["avgChg"], reverse=True)
-
-    gainers = sorted(stocks_out, key=lambda x: x["chgPct"], reverse=True)[:10]
-    losers = sorted(stocks_out, key=lambda x: x["chgPct"])[:10]
-    active = sorted(stocks_out, key=lambda x: x["volRaw"] * x["ltp"], reverse=True)[:10]
-
-    payload = {
-        "date": trade_date,
-        "source": "Yahoo Finance Real NSE",
-        "indices": indices_out,
-        "breadth": {"advancers": adv, "decliners": dec, "unchanged": unch, "adRatio": ad_ratio},
-        "sectors": sectors_out,
-        "gainers": gainers,
-        "losers": losers,
-        "active": active,
-        "allStocks": sorted(stocks_out, key=lambda x: x["sym"]),
-    }
-    MARKET_CACHE["ts"] = now
-    MARKET_CACHE["data"] = payload
-    return payload
-
-
-def read_webpage(url: str) -> dict:
-    if not url.startswith(("http://", "https://")):
-        url = "https://" + url
-    resp = requests.get(url, headers=WEB_HEADERS, timeout=12)
-    resp.raise_for_status()
-    soup = BeautifulSoup(resp.text, "html.parser")
-    for tag in soup(["script", "style", "noscript", "svg", "header", "footer", "nav"]):
-        tag.decompose()
-    title = soup.title.string.strip() if soup.title and soup.title.string else url
-    text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
-    return {"url": url, "title": title, "content": text[:4500]}
-
-
-def search_web(query: str) -> list[dict]:
-    results = []
-    try:
-        q_enc = urllib.parse.quote_plus(query)
-        ddg_url = f"https://html.duckduckgo.com/html/?q={q_enc}"
-        resp = requests.get(ddg_url, headers=WEB_HEADERS, timeout=10)
-        soup = BeautifulSoup(resp.text, "html.parser")
-        for res in soup.select(".result")[:5]:
-            a = res.select_one(".result__a")
-            snip = res.select_one(".result__snippet")
-            if a:
-                results.append({
-                    "title": a.get_text(strip=True),
-                    "url": a.get("href", ""),
-                    "snippet": snip.get_text(strip=True) if snip else "",
-                })
-    except Exception:
-        pass
-
-    if not results:
-        try:
-            q_enc = urllib.parse.quote_plus(query)
-            rss_url = f"https://news.google.com/rss/search?q={q_enc}&hl=en-IN&gl=IN&ceid=IN:en"
-            resp = requests.get(rss_url, headers=WEB_HEADERS, timeout=10)
-            root = ET.fromstring(resp.content)
-            for item in root.findall(".//item")[:5]:
-                results.append({
-                    "title": item.findtext("title", ""),
-                    "url": item.findtext("link", ""),
-                    "snippet": item.findtext("pubDate", ""),
-                })
-        except Exception:
-            pass
-    return results
-
-
 @app.get("/")
-def serve_app():
-    idx = os.path.join(BASE_DIR, "index.html")
-    if os.path.exists(idx):
-        return FileResponse(idx)
-    return JSONResponse({"status": "ok", "message": "index.html missing"})
+def home():
+    p = os.path.join(BASE_DIR, "index.html")
+    return FileResponse(p) if os.path.exists(p) else JSONResponse({"ok": True})
 
 
 @app.get("/health")
@@ -290,389 +408,165 @@ def health():
     return {"status": "ok"}
 
 
-@app.get("/api/market")
-def api_market(refresh: bool = False):
-    return fetch_real_market(force=refresh)
+@app.get("/api/tts")
+async def api_tts(text: str = Query(...), voice: str = Query("hi-IN-MadhurNeural")):
+    clean = re.sub(r"[*#`<>_]", " ", text)[:450]
+    comm = edge_tts.Communicate(clean, voice)
+    buf = io.BytesIO()
+    async for c in comm.stream():
+        if c["type"] == "audio":
+            buf.write(c["data"])
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="audio/mpeg")
+
+
+@app.get("/api/live-board")
+def api_live_board(refresh: bool = False):
+    data = run_live_scan(force=refresh)
+    if not data:
+        raise HTTPException(status_code=503, detail="Initializing market...")
+    return data
+
+
+@app.get("/api/boss-setup")
+def api_boss_setup():
+    return scan_boss_setup()
 
 
 @app.get("/api/chart/{symbol}")
-def api_chart(symbol: str, tf: str = Query("1M")):
-    yf_sym, disp = normalize_yf_symbol(symbol)
-    tf = tf.upper()
-    tf_map = {
-        "1D": ("1d", "5m"),
-        "1W": ("5d", "15m"),
-        "1M": ("1mo", "1d"),
-        "3M": ("3mo", "1d"),
-        "1Y": ("1y", "1d"),
-    }
-    period, interval = tf_map.get(tf, ("1mo", "1d"))
-    ticker = yf.Ticker(yf_sym)
-    df = ticker.history(period=period, interval=interval, auto_adjust=False)
-
-    if tf == "1D" and (df is None or df.empty):
-        df = ticker.history(period="5d", interval="5m", auto_adjust=False)
+def api_chart(symbol: str, tf: str = Query("5m")):
+    yf_sym, disp = norm_sym(symbol)
+    tf_map = {"1m": ("1d", "1m"), "5m": ("5d", "5m"), "10m": ("5d", "5m"), "15m": ("5d", "15m"), "1D": ("6mo", "1d")}
+    period, interval = tf_map.get(tf, ("5d", "5m"))
+    t = yf.Ticker(yf_sym)
+    df = t.history(period=period, interval=interval, auto_adjust=False)
+    if tf == "1m" and (df is None or df.empty):
+        df = t.history(period="5d", interval="1m", auto_adjust=False)
         if df is not None and not df.empty:
-            last_day = df.index[-1].date()
-            df = df[df.index.date == last_day]
-
+            df = df[df.index.date == df.index[-1].date()]
     if df is None or df.empty:
-        raise HTTPException(status_code=404, detail=f"Chart data not found for {disp}")
-
+        raise HTTPException(status_code=404, detail=f"Not found: {disp}")
     df = df.dropna(subset=["Open", "High", "Low", "Close"]).copy()
-    is_intraday = tf in ("1D", "1W")
-
-    candles = []
-    volumes = []
-    seen = set()
-
-    for idx, row in df.iterrows():
-        t_val = (int(idx.timestamp()) + 19800) if is_intraday else str(idx)[:10]
-        if t_val in seen:
+    if tf == "10m":
+        df = df.resample("10min").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna(subset=["Close"])
+    df["EMA10"] = df["Close"].ewm(span=10).mean()
+    intra = tf in ("1m", "5m", "10m", "15m")
+    candles, vols, ema, seen = [], [], [], set()
+    for idx, r in df.iterrows():
+        tv = (int(idx.timestamp()) + 19800) if intra else str(idx)[:10]
+        if tv in seen:
             continue
-        seen.add(t_val)
-
-        o = round(float(row["Open"]), 2)
-        h = round(float(row["High"]), 2)
-        l = round(float(row["Low"]), 2)
-        c = round(float(row["Close"]), 2)
-        v = float(row["Volume"]) if "Volume" in df.columns and pd.notna(row["Volume"]) else 0.0
-
-        candles.append({"time": t_val, "open": o, "high": h, "low": l, "close": c})
-        volumes.append({
-            "time": t_val,
-            "value": v,
-            "color": "rgba(16, 185, 129, 0.45)" if c >= o else "rgba(248, 113, 113, 0.45)",
-        })
-
-    if not candles:
-        raise HTTPException(status_code=404, detail=f"No candles available for {disp}")
-
-    ltp = candles[-1]["close"]
-    prev_close = candles[0]["open"]
+        seen.add(tv)
+        o, h, l, c = round(float(r["Open"]), 2), round(float(r["High"]), 2), round(float(r["Low"]), 2), round(float(r["Close"]), 2)
+        v = float(r["Volume"]) if "Volume" in df.columns and pd.notna(r["Volume"]) else 0.0
+        candles.append({"time": tv, "open": o, "high": h, "low": l, "close": c})
+        vols.append({"time": tv, "value": v, "color": "rgba(16,185,129,0.45)" if c >= o else "rgba(248,113,113,0.45)"})
+        ema.append({"time": tv, "value": round(float(r["EMA10"]), 2)})
+    last_day = df.index[-1].date()
+    day_df = df[df.index.date == last_day]
+    day_high, day_low = round(float(day_df["High"].max()), 2), round(float(day_df["Low"].min()), 2)
+    last_vol = int(day_df["Volume"].sum()) if "Volume" in day_df.columns else 0
+    ltp, prev, pdh, pdl = candles[-1]["close"], candles[0]["open"], day_high, day_low
     try:
-        daily = ticker.history(period="5d", interval="1d", auto_adjust=False).dropna(subset=["Close"])
-        if len(daily) >= 2:
-            prev_close = round(float(daily["Close"].iloc[-2]), 2)
-            ltp = round(float(daily["Close"].iloc[-1]), 2)
+        d = t.history(period="5d", interval="1d", auto_adjust=False).dropna(subset=["Close"])
+        if len(d) >= 2:
+            prev, ltp = round(float(d["Close"].iloc[-2]), 2), round(float(d["Close"].iloc[-1]), 2)
+            pdh, pdl = round(float(d["High"].iloc[-2]), 2), round(float(d["Low"].iloc[-2]), 2)
     except Exception:
         pass
-
-    chg = round(ltp - prev_close, 2)
-    chg_pct = round((chg / prev_close) * 100.0, 2) if prev_close else 0.0
-
-    return {
-        "symbol": yf_sym,
-        "displaySymbol": disp,
-        "tf": tf,
-        "ltp": ltp,
-        "prevClose": prev_close,
-        "chg": chg,
-        "chgPct": chg_pct,
-        "pos": chg >= 0,
-        "candles": candles,
-        "volumes": volumes,
-    }
+    chg = round(ltp - prev, 2)
+    return {"displaySymbol": disp, "tf": tf, "ltp": ltp, "prevClose": prev, "pdh": pdh, "pdl": pdl, "chg": chg, "chgPct": round((chg / prev) * 100, 2) if prev else 0, "pos": chg >= 0, "dayHigh": day_high, "dayLow": day_low, "dayVol": last_vol, "candles": candles, "volumes": vols, "ema": ema}
 
 
-@app.get("/api/web/read")
-def api_web_read(url: str):
-    try:
-        return read_webpage(url)
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-
-@app.get("/api/web/search")
-def api_web_search(q: str):
-    return {"query": q, "results": search_web(q)}
-
-
-class AIRequest(BaseModel):
+class CmdReq(BaseModel):
     message: str
-    history: list[dict] = []
-    memory: list[str] = []
     apiKey: str = ""
 
 
-def detect_site_action(msg: str) -> tuple[dict | None, str]:
-    low = msg.lower()
-    if "whatsapp" in low:
-        clean = re.sub(r".*whatsapp\s*(par|pe|on|to|mein)?", "", msg, flags=re.I).strip()
-        q = urllib.parse.quote(clean or "Hello")
-        return {"label": "Open WhatsApp", "url": f"https://wa.me/?text={q}"}, ""
-    if "map" in low or "direction" in low or "rasta" in low:
-        q = re.sub(r".*(maps?|direction|rasta)\s*(par|pe|to|of|dikhao|kholo)?", "", msg, flags=re.I).strip()
-        return {"label": "Open Google Maps", "url": f"https://maps.google.com/?q={urllib.parse.quote(q or 'India')}"}, ""
-    if "call " in low:
-        nums = re.findall(r"\+?\d[\d\s-]{7,14}", msg)
-        if nums:
-            tel = re.sub(r"[\s-]", "", nums[0])
-            return {"label": f"Call {tel}", "url": f"tel:{tel}"}, ""
-
-    for key, (label, url, domain) in SITE_URLS.items():
-        if key in low:
-            # Check if user wants to search inside that site or just open it
-            if any(w in low for w in ["dhundh", "search", "find", "check", "batao", "kya"]):
-                if key == "google":
-                    q = re.sub(r"(google|par|pe|mein|se|dhundho|dhundh|search|karo|batao)", " ", low).strip()
-                    q_url = f"https://www.google.com/search?q={urllib.parse.quote(q or msg)}"
-                    return {"label": "Open on Google", "url": q_url}, q or msg
-                return {"label": f"Open {label}", "url": url}, f"site:{domain} {msg}" if domain else msg
-            return {"label": f"Open {label}", "url": url}, ""
-    return None, ""
-
-
-def build_local_fallback_and_actions(msg: str, market_ctx, web_ctx, search_ctx: list, site_action):
-    low = msg.lower().strip()
-    action = site_action
-    chart_sym = None
-    note = None
-
-    if any(w in low for w in ["chart", "candle", "graph"]) and not (action and "tradingview" in action["label"].lower()):
-        if "bank" in low and "nifty" in low:
-            chart_sym = "^NSEBANK"
-        elif "nifty" in low:
-            chart_sym = "^NSEI"
-        else:
-            for s in STOCK_TO_SECTOR.keys():
-                if s.lower() in low:
-                    chart_sym = s
-                    break
-            if not chart_sym:
-                words = re.findall(r"\b[A-Z]{2,12}\b", msg)
-                if words:
-                    chart_sym = words[0]
-
-    reply_parts = []
-    note_parts = []
-
-    if web_ctx:
-        note = {"title": f"Web Summary: {web_ctx['title'][:40]}", "content": web_ctx["content"][:900]}
-        reply_parts.append(
-            f"Boss, maine yeh website padh li hai ({web_ctx['title']}): "
-            f"{web_ctx['content'][:280]}... Summary Notepad par likh diya hai."
-        )
-
-    if market_ctx:
-        asked_sector = "sector" in low
-        asked_gainer = "gainer" in low or "ganer" in low
-        asked_loser = "loser" in low
-
-        if asked_sector or asked_gainer or asked_loser:
-            if asked_gainer:
-                g5 = market_ctx["gainers"][:5]
-                g_txt = "\n".join([f"{i+1}. {g['sym']}: ₹{g['ltp']} (+{g['chgPct']}%)" for i, g in enumerate(g5)])
-                reply_parts.append("Top 5 Gainers:\n" + g_txt)
-                note_parts.append("TOP 5 GAINERS:\n" + g_txt)
-            if asked_loser:
-                l5 = market_ctx["losers"][:5]
-                l_txt = "\n".join([f"{i+1}. {l['sym']}: ₹{l['ltp']} ({l['chgPct']}%)" for i, l in enumerate(l5)])
-                reply_parts.append("Top 5 Losers:\n" + l_txt)
-                note_parts.append("TOP 5 LOSERS:\n" + l_txt)
-            if asked_sector:
-                s_txt = "\n".join([
-                    f"- {s['name']}: {'+' if s['avgChg'] >= 0 else ''}{s['avgChg']}% ({s['adv']} Up / {s['dec']} Dn)"
-                    for s in market_ctx["sectors"]
-                ])
-                reply_parts.append("Sectors:\n" + s_txt)
-                note_parts.append("SECTORS:\n" + s_txt)
-
-            note = {"title": f"Market Report ({market_ctx['date']})", "content": "\n\n".join(note_parts)}
-            reply_parts.insert(0, f"Ji Boss! Yeh raha {market_ctx['date']} ka real NSE data (Notepad par bhi save kar diya hai):")
-        else:
-            matched = next((s for s in market_ctx["allStocks"] if s["sym"].lower() in low), None)
-            if matched:
-                chart_sym = chart_sym or matched["sym"]
-                sign = "+" if matched["chgPct"] >= 0 else ""
-                note = {
-                    "title": f"{matched['sym']} Report ({market_ctx['date']})",
-                    "content": (
-                        f"LTP: ₹{matched['ltp']} ({sign}{matched['chgPct']}%)\n"
-                        f"Open: ₹{matched['open']} | High: ₹{matched['high']} | Low: ₹{matched['low']}\n"
-                        f"Vol: {matched['vol']}"
-                    ),
-                }
-                reply_parts.append(
-                    f"Boss, {matched['sym']} ₹{matched['ltp']} par hai ({sign}{matched['chgPct']}%). "
-                    f"High ₹{matched['high']} aur Low ₹{matched['low']} raha."
-                )
-            elif "briefing" in low or "morning" in low or "market" in low or "nifty" in low:
-                nifty = next((i for i in market_ctx["indices"] if i["name"] == "NIFTY 50"), None)
-                top_s = market_ctx["sectors"][0]
-                g1 = market_ctx["gainers"][0]
-                if nifty:
-                    sign = "+" if nifty["chgPct"] >= 0 else ""
-                    reply_parts.append(
-                        f"Boss, NIFTY 50 ₹{nifty['ltp']} ({sign}{nifty['chgPct']}%) par hai. "
-                        f"Top sector {top_s['name']} ({top_s['avgChg']}%) aur Top Gainer {g1['sym']} (+{g1['chgPct']}%) hai."
-                    )
-
-    if search_ctx and not reply_parts:
-        lines = [f"• {r['title']}\n  {r['snippet']}" for r in search_ctx[:4]]
-        note = {"title": f"Search: {msg[:35]}", "content": "\n\n".join(lines)}
-        reply_parts.append(
-            f"Boss, maine search kar liya! Top results:\n" +
-            "\n".join([f"{i+1}. {r['title']}" for i, r in enumerate(search_ctx[:3])]) +
-            "\n(Full details Boss Notepad par save kar di hain!)"
-        )
-
-    reply = "\n\n".join(reply_parts)
-    if action and not reply:
-        reply = f"Ji Boss! {action['label']} open karne ke liye button taiyaar hai, tap kijiye."
-    if chart_sym and not reply:
-        reply = f"Ji Boss! {chart_sym} ka live Candlestick Chart khol raha hoon."
-
-    return reply, action, chart_sym, note
-
-
-@app.post("/api/ai")
-def api_ai(req: AIRequest):
-    msg = (req.message or "").strip()
-    if not msg:
-        raise HTTPException(status_code=400, detail="Empty message")
-
+@app.post("/api/command")
+def api_command(req: CmdReq):
+    msg = req.message.strip()
     low = msg.lower().strip(" ?!.,")
-    if low in ("jk", "hey jk", "hi jk", "hello jk", "ok jk", "suno jk"):
-        return {
-            "reply": "Haan Boss, haazir hoon! Boliye kya karna hai?",
-            "wake": True,
-            "action": None,
-            "chartSymbol": None,
-            "note": None,
-            "remember": None,
-        }
+    if low in ("jk", "hey jk", "hi jk", "hello jk", "suno jk"):
+        return {"reply": "Haan Boss, haazir hoon! Boliye kya karna hai?", "wake": True}
 
-    # Memory save ("Yaad rakhna...")
-    remember_fact = None
-    if low.startswith(("yaad rakhna", "yaad rakh", "remember")):
-        fact = re.sub(r"^(yaad rakhna|yaad rakh|remember)\s*(ki|that|:)?", "", msg, flags=re.I).strip()
-        if fact:
-            remember_fact = fact
-            return {
-                "reply": f"Ji Boss, maine hamesha ke liye yaad rakh liya: {fact}",
-                "wake": False,
-                "action": None,
-                "chartSymbol": None,
-                "note": None,
-                "remember": remember_fact,
-            }
+    gkey = req.apiKey.strip() or os.environ.get("GEMINI_API_KEY", "").strip()
 
-    site_action, site_search_q = detect_site_action(msg)
-    market_ctx = None
-    web_ctx = None
-    search_ctx = []
-
-    urls = re.findall(r"https?://\S+|www\.\S+", msg)
-    if urls:
+    if "youtu" in low and any(w in low for w in ["setup", "video", "dekh", "strategy", "analyze", "scan", "kya"]):
+        urls = re.findall(r"https?://\S+", msg)
+        vurl = urls[0] if urls else ""
+        if not vurl:
+            return {"reply": "Boss, YouTube video link paste karein!"}
+        if not gkey:
+            return {"reply": "Boss, video analyze karne ke liye upar ⚙️ mein Free Gemini API Key save karein!"}
+        transcript = get_yt_transcript(vurl)
+        scan = run_live_scan()
+        prompt = (
+            "Analyze this trading strategy video and extract its exact setup rules in Hinglish + JSON filter.\n"
+            f"Video URL: {vurl}\n" + (f"Transcript:\n{transcript}\n" if transcript else "Use the attached YouTube video directly.\n")
+            + 'Return ONLY JSON: {"setupName":"short title","summary":"3-4 lines Hinglish explaining the setup","minVolX":0.0,"aboveEma20":true,"nearHigh":false,"rsiMin":35,"rsiMax":85,"bullish":true}'
+        )
+        parts = [{"text": prompt}]
+        if not transcript:
+            parts.insert(0, {"file_data": {"file_uri": vurl}})
         try:
-            web_ctx = read_webpage(urls[0])
-        except Exception:
-            pass
+            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={gkey}", json={"contents": [{"role": "user", "parts": parts}], "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}}, timeout=30)
+            rj = r.json()
+            if "candidates" not in rj:
+                return {"reply": f"Boss, Gemini error: {rj.get('error',{}).get('message',str(rj))[:180]}"}
+            cfg_s = json.loads(rj["candidates"][0]["content"]["parts"][0]["text"])
+            matches = [s for s in scan["stocks"] if ((cfg_s.get("bullish", True) and s["pos"]) or (not cfg_s.get("bullish", True) and not s["pos"])) and s["volX"] >= float(cfg_s.get("minVolX", 0)) and (not cfg_s.get("aboveEma20") or s["ltp"] >= s["ema20"]) and (not cfg_s.get("nearHigh") or s["nearBrk"]) and float(cfg_s.get("rsiMin", 0)) <= s["rsi"] <= float(cfg_s.get("rsiMax", 100))]
+            matches.sort(key=lambda x: x["score"], reverse=True)
+            if not matches:
+                matches = sorted([s for s in scan["stocks"] if s["pos"]], key=lambda x: x["score"], reverse=True)[:5]
+            top_m = matches[:5]
+            mlist = "\n".join([f"{i+1}. {m['sym']} ₹{m['ltp']} ({'+' if m['pos'] else ''}{m['chgPct']}%) | Vol {m['volX']}x | RSI {m['rsi']}" for i, m in enumerate(top_m)])
+            return {"reply": f"🎥 Video Setup: {cfg_s.get('setupName','Strategy')}\n\n{cfg_s.get('summary','')}\n\n📊 Live F&O Charts ({scan['date']}):\n{mlist}", "picks": top_m, "chartSymbol": top_m[0]["sym"] if top_m else None, "chartTf": "5m"}
+        except Exception as e:
+            return {"reply": f"Boss, video analyze error: {str(e)[:150]}"}
 
-    market_words = [
-        "market", "nifty", "banknifty", "sector", "gainer", "ganer",
-        "loser", "stock", "share", "chart", "candle", "price", "briefing", "morning"
-    ]
-    if any(w in low for w in market_words) or any(s.lower() in low for s in STOCK_TO_SECTOR.keys()):
+    if "boss setup" in low or "pdh" in low or "pdl" in low or ("low" in low and "volume" in low):
+        res = scan_boss_setup()
+        nb = res["niftyBreadth"]
+        all_m = res["matches"] + res["nearMatches"]
+        if all_m:
+            lines = "\n".join([f"• {m['sym']} ({m['sector']}): {m['pattern']} | Entry ₹{m['entry']} | SL ₹{m['sl']}" for m in all_m[:5]])
+            return {"reply": f"Boss Setup (PDH/PDL + LowVol)!\nNifty 50: {nb['adv']} Adv / {nb['dec']} Dec ({nb['bias']})\n\n{lines}", "picks": all_m[:5], "chartSymbol": all_m[0]["sym"], "chartTf": "5m"}
+        return {"reply": "Boss, abhi koi PDH/PDL LowVol setup nahi mila."}
+
+    if "whatsapp" in low:
+        return {"reply": "Ji Boss! WhatsApp kholne ke liye neeche button dabaiye.", "actionUrl": "https://wa.me/", "actionLabel": "Open WhatsApp"}
+    if "tradingview" in low or "trading view" in low:
+        sym = "BANKNIFTY" if "bank" in low else ("NIFTY" if "nifty" in low else "RELIANCE")
+        return {"reply": f"Ji Boss! TradingView {sym} (5m) kholne ke liye tap karein.", "actionUrl": f"https://in.tradingview.com/chart/?symbol=NSE:{sym}&interval=5", "actionLabel": f"Open TradingView ({sym})"}
+    if re.search(r"(nse|nsc|nac|heat\s*map|hit\s*map|eat\s*map)", low) and "news" not in low:
+        return {"reply": "Ji Boss! NSE Sectoral Heatmap kholne ke liye tap karein.", "actionUrl": "https://www.nseindia.com/market-data/live-market-indices/heatmap", "actionLabel": "Open NSE Heatmap"}
+    if "horizontal" in low or ("line" in low and ("high" in low or "low" in low)):
+        return {"reply": "Ji Boss, Chart par line khich di hai!", "drawLine": "DAY_LOW" if "low" in low else "DAY_HIGH"}
+    if any(w in low for w in ["khabar", "news", "pick", "breakout", "gainer", "loser"]):
+        scan = run_live_scan(); news = fetch_news()
+        bulls = sorted([s for s in scan["stocks"] if s["pos"]], key=lambda x: x["score"], reverse=True)[:5]
+        bears = sorted([s for s in scan["stocks"] if not s["pos"]], key=lambda x: x["bearScore"], reverse=True)[:5]
+        ntxt = "\n".join([f"• {n}" for n in news]) if news else "• Fresh news check ki gayi."
+        btxt = "\n".join([f"{i+1}. {p['sym']} ₹{p['ltp']} (+{p['chgPct']}%)" for i, p in enumerate(bulls)])
+        ltxt = "\n".join([f"{i+1}. {p['sym']} ₹{p['ltp']} ({p['chgPct']}%)" for i, p in enumerate(bears)])
+        return {"reply": f"Boss ({scan['date']}), News + Watchlist:\n\n📰 News:\n{ntxt}\n\n🟢 Bullish:\n{btxt}\n\n🔴 Bearish:\n{ltxt}", "picks": bulls[:3] + bears[:2]}
+    if any(w in low for w in ["chart", "candle"]):
+        sym = next((k for k in CHART_ALIASES if k.lower() in low), None) or "NIFTY 50"
+        return {"reply": f"Ji Boss! {sym} chart khol raha hoon.", "chartSymbol": sym, "chartTf": "5m"}
+
+    if gkey:
         try:
-            market_ctx = fetch_real_market()
-        except Exception:
-            pass
-
-    if site_search_q:
-        search_ctx = search_web(site_search_q)
-    elif not urls and not market_ctx:
-        search_words = ["search", "dhundh", "news", "kya", "who", "what", "latest", "today", "aaj", "batao", "rate", "price"]
-        if any(w in low for w in search_words) or len(msg.split()) >= 3:
-            search_ctx = search_web(msg)
-
-    fallback_reply, action, chart_sym, note = build_local_fallback_and_actions(
-        msg, market_ctx, web_ctx, search_ctx, site_action
-    )
-
-    gemini_key = (req.apiKey or "").strip() or os.environ.get("GEMINI_API_KEY", "").strip()
-    if not gemini_key:
-        if not fallback_reply:
-            fallback_reply = (
-                "Boss, basic tools chal rahe hain! Har sawal ka full human AI jawab "
-                "paane ke liye Settings mein apna free Gemini API Key daal dein."
+            scan = run_live_scan()
+            r = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={gkey}",
+                json={"contents": [{"role": "user", "parts": [{"text": f"You are JK, Boss's loyal AI trading assistant. Call user 'Boss'. Reply in short natural Hinglish.\nMarket Nifty50: {scan['niftyBreadth']}\nTop Sector: {scan['sectors'][0]['name']}\nBoss asked: {msg}"}]}]},
+                timeout=15,
             )
-        return {
-            "reply": fallback_reply,
-            "wake": False,
-            "action": action,
-            "chartSymbol": chart_sym,
-            "note": note,
-            "remember": remember_fact,
-        }
+            rj = r.json()
+            if "candidates" in rj:
+                return {"reply": rj["candidates"][0]["content"]["parts"][0]["text"]}
+        except Exception:
+            pass
 
-    ctx_parts = []
-    if req.memory:
-        ctx_parts.append("BOSS PERSONAL MEMORY:\n" + "\n".join(f"- {m}" for m in req.memory[-15:]))
-    if market_ctx:
-        ctx_parts.append(
-            f"REAL NSE MARKET DATA ({market_ctx['date']}):\n"
-            f"Indices: {market_ctx['indices']}\n"
-            f"Sectors: {market_ctx['sectors']}\n"
-            f"Top 5 Gainers: {market_ctx['gainers'][:5]}\n"
-            f"Top 5 Losers: {market_ctx['losers'][:5]}"
-        )
-    if web_ctx:
-        ctx_parts.append(f"WEBPAGE ({web_ctx['url']} - {web_ctx['title']}):\n{web_ctx['content']}")
-    if search_ctx:
-        ctx_parts.append(f"LIVE WEB/GOOGLE SEARCH RESULTS:\n{search_ctx}")
-
-    system_prompt = """You are JK, Boss's loyal futuristic Ultron/Jarvis-style AI assistant.
-ALWAYS call the user 'Boss'. Speak like a sharp, warm human in Hinglish/Hindi matching Boss's language.
-If Boss asks for multiple things (like Top 5 Gainers + Top 5 Losers + Sectors), give ALL requested items clearly!
-NEVER fake stock numbers; ONLY use exact numbers from REAL CONTEXT.
-If Boss asks for code/UI, wrap it in ```html or ``` blocks."""
-
-    user_prompt = msg
-    if ctx_parts:
-        joined = "\n\n".join(ctx_parts)
-        user_prompt = f"REAL LIVE CONTEXT:\n{joined}\n\nBOSS COMMAND:\n{msg}"
-
-    contents = []
-    for h in req.history[-6:]:
-        role = "model" if h.get("role") == "ai" else "user"
-        txt = re.sub(r"<[^>]*>", "", h.get("text", ""))[:500]
-        if txt:
-            contents.append({"role": role, "parts": [{"text": txt}]})
-    contents.append({"role": "user", "parts": [{"text": user_prompt}]})
-
-    try:
-        g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key}"
-        g_resp = requests.post(
-            g_url,
-            json={
-                "system_instruction": {"parts": [{"text": system_prompt}]},
-                "contents": contents,
-                "generationConfig": {"temperature": 0.6, "maxOutputTokens": 900},
-            },
-            timeout=20,
-        )
-        g_json = g_resp.json()
-        ai_text = g_json["candidates"][0]["content"]["parts"][0]["text"]
-
-        if not note and any(w in low for w in ["note", "likh", "notepad", "list", "banao", "gainer", "loser", "sector"]):
-            note = {"title": f"JK Report: {msg[:35]}", "content": ai_text[:1000]}
-
-        return {
-            "reply": ai_text,
-            "wake": False,
-            "action": action,
-            "chartSymbol": chart_sym,
-            "note": note,
-            "remember": remember_fact,
-        }
-    except Exception:
-        return {
-            "reply": fallback_reply or "Boss, Gemini server abhi busy hai. Thodi der baad try karein.",
-            "wake": False,
-            "action": action,
-            "chartSymbol": chart_sym,
-            "note": note,
-            "remember": remember_fact,
-        }
+    return {"reply": "Boss, upar ⚙️ mein apna Free Gemini API Key daal dein — ya 'Boss Setup', 'News', ya 'Chart' try karein!"}
