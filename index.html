@@ -1,330 +1,504 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
-<meta name="apple-mobile-web-app-title" content="JK ULTRON"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="JK F&O AI"/>
 <meta name="theme-color" content="#050811"/>
-<title>JK // ULTRON AI</title>
+<title>JK // BOSS SETUP + F&O LIVE</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400&display=block" rel="stylesheet"/>
 <style>
-:root{--hud:#38BDF8;--hud2:#1D4ED8}
 body{background:#050811;color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
-.ico{font-family:'Material Symbols Outlined';font-size:20px;line-height:1;display:inline-block;vertical-align:middle}
+.grid-bg{background-image:linear-gradient(to right,rgba(56,189,248,.07) 1px,transparent 1px),linear-gradient(to bottom,rgba(56,189,248,.07) 1px,transparent 1px);background-size:28px 28px}
 .no-sb::-webkit-scrollbar{display:none}
-.hud-grid{background-image:linear-gradient(to right,rgba(56,189,248,.12) 1px,transparent 1px),linear-gradient(to bottom,rgba(56,189,248,.12) 1px,transparent 1px);background-size:28px 28px;transform:perspective(220px) rotateX(55deg);transform-origin:bottom}
-@keyframes spinSlow{to{transform:rotate(360deg)}}
-@keyframes spinRev{to{transform:rotate(-360deg)}}
-@keyframes orbPulse{0%,100%{transform:scale(.96);box-shadow:0 0 28px var(--hud)}50%{transform:scale(1.06);box-shadow:0 0 52px var(--hud)}}
-.ring1{animation:spinSlow 9s linear infinite;border-color:var(--hud)}
-.ring2{animation:spinRev 6s linear infinite;border-color:var(--hud)}
-.orb-core{background:radial-gradient(circle,#fff 0%,var(--hud) 45%,var(--hud2) 100%);box-shadow:0 0 28px var(--hud)}
-.orb-active .orb-core{animation:orbPulse 1.1s infinite}
+@keyframes s1{to{transform:rotate(360deg)}}@keyframes s2{to{transform:rotate(-360deg)}}
+@keyframes pls{0%,100%{transform:scale(.95);box-shadow:0 0 22px #38BDF8}50%{transform:scale(1.07);box-shadow:0 0 46px #38BDF8}}
+.r1{animation:s1 10s linear infinite;border-color:#38BDF8}.r2{animation:s2 6s linear infinite;border-color:#38BDF8}
+.core{background:radial-gradient(circle,#fff 0%,#38BDF8 45%,#1D4ED8 100%);box-shadow:0 0 24px #38BDF8}
+.active .core{animation:pls 1s infinite}
 </style>
 </head>
-<body class="min-h-screen">
+<body class="min-h-screen grid-bg flex flex-col">
 
-<div id="pin-lock" class="hidden fixed inset-0 z-50 bg-[#050811] flex flex-col items-center justify-center p-6">
-  <div class="w-14 h-14 rounded-full orb-core flex items-center justify-center font-bold text-xl text-slate-950 mb-3">JK</div>
-  <div class="font-bold text-base">JK // LOCKED</div>
-  <div id="pin-msg" class="text-xs text-slate-400 mt-1 mb-4">Enter 4-digit Boss PIN</div>
-  <div class="flex gap-3 mb-5"><span class="pd w-3 h-3 rounded-full border border-slate-500"></span><span class="pd w-3 h-3 rounded-full border border-slate-500"></span><span class="pd w-3 h-3 rounded-full border border-slate-500"></span><span class="pd w-3 h-3 rounded-full border border-slate-500"></span></div>
-  <div class="grid grid-cols-3 gap-3 w-56 text-lg font-bold">
-    <button onclick="pk('1')" class="h-12 rounded-xl bg-[#0D1322] border border-[#1E293B]">1</button><button onclick="pk('2')" class="h-12 rounded-xl bg-[#0D1322] border border-[#1E293B]">2</button><button onclick="pk('3')" class="h-12 rounded-xl bg-[#0D1322] border border-[#1E293B]">3</button>
-    <button onclick="pk('4')" class="h-12 rounded-xl bg-[#0D1322] border border-[#1E293B]">4</button><button onclick="pk('5')" class="h-12 rounded-xl bg-[#0D1322] border border-[#1E293B]">5</button><button onclick="pk('6')" class="h-12 rounded-xl bg-[#0D1322] border border-[#1E293B]">6</button>
-    <button onclick="pk('7')" class="h-12 rounded-xl bg-[#0D1322] border border-[#1E293B]">7</button><button onclick="pk('8')" class="h-12 rounded-xl bg-[#0D1322] border border-[#1E293B]">8</button><button onclick="pk('9')" class="h-12 rounded-xl bg-[#0D1322] border border-[#1E293B]">9</button>
-    <span></span><button onclick="pk('0')" class="h-12 rounded-xl bg-[#0D1322] border border-[#1E293B]">0</button><button onclick="pb()" class="h-12 rounded-xl bg-[#0D1322] border border-[#1E293B]">⌫</button>
+<header class="sticky top-0 z-30 bg-[#050811]/95 backdrop-blur border-b border-cyan-500/20 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+  <div>
+    <div class="text-xs sm:text-sm font-mono font-bold tracking-wider text-cyan-400">JK // BOSS F&amp;O + AI</div>
+    <div id="hdrDate" class="text-[10px] font-mono text-slate-400">Connecting live F&amp;O...</div>
+  </div>
+  <div class="flex items-center gap-1.5">
+    <button id="autoBtn" onclick="toggleAuto()" class="px-2 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-[10px] font-mono text-emerald-300">⚡ Live</button>
+    <button onclick="openChart('NIFTY 50','5m')" class="px-2 py-1 rounded-lg bg-cyan-950/70 border border-cyan-500/40 text-[11px] text-cyan-300 font-semibold">📊 Chart</button>
+    <button id="ttsBtn" onclick="toggleTTS()" class="px-2 py-1 rounded-lg bg-[#0D1322] border border-slate-700 text-[11px] text-cyan-300">🔊</button>
+    <button onclick="openSet()" class="px-2 py-1 rounded-lg bg-[#0D1322] border border-slate-700 text-[11px]">⚙️</button>
+  </div>
+</header>
+
+<div id="idxStrip" class="bg-[#090E1B] border-b border-slate-800 px-3 py-1.5 flex gap-2 overflow-x-auto no-sb text-[11px] font-mono"></div>
+
+<main class="flex-1 max-w-6xl w-full mx-auto p-3 pb-20 space-y-3">
+  <!-- F&O SENTIMENT BAR -->
+  <div class="bg-[#090E1B] border border-slate-800 rounded-xl p-2.5">
+    <div class="flex justify-between items-center text-[11px] font-mono mb-1">
+      <span id="advTxt" class="text-emerald-400 font-bold">F&amp;O Adv: --</span>
+      <span id="totTxt" class="text-slate-300">Total: --</span>
+      <span id="decTxt" class="text-red-400 font-bold">Dec: --</span>
+    </div>
+    <div class="w-full h-2 rounded-full bg-red-500/70 overflow-hidden">
+      <div id="advBar" class="h-full bg-emerald-400 transition-all" style="width:50%"></div>
+    </div>
+  </div>
+
+  <!-- TAB 1: SECTORS & MOVERS -->
+  <section id="view-board" class="space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex gap-1.5 text-xs font-bold">
+        <button onclick="setSub('sectors')" id="bSec" class="px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950">📊 All Sectors</button>
+        <button onclick="setSub('movers')" id="bMov" class="px-3 py-1.5 rounded-lg bg-[#0D1322] text-slate-300 border border-slate-700">🚀 Movers</button>
+      </div>
+      <button onclick="loadBoard(true)" class="px-2.5 py-1 rounded-lg bg-[#0D1322] border border-slate-700 text-xs text-cyan-300">↻ Sync</button>
+    </div>
+
+    <div id="sub-sectors" class="space-y-3">
+      <div class="bg-[#090E1B] border border-slate-800 rounded-xl p-3">
+        <div class="text-[10px] font-mono text-slate-400 mb-1">LIVE SECTOR BARS (Tap any sector for stocks)</div>
+        <div id="secBars" class="flex items-end gap-1.5 h-28 overflow-x-auto no-sb pt-4 pb-1"></div>
+      </div>
+      <div id="secCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+    </div>
+
+    <div id="sub-movers" class="hidden space-y-2.5">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button onclick="setMTab('gainers')" data-mt="gainers" class="mt-btn px-2.5 py-1 rounded bg-sky-400 text-slate-950 text-xs font-bold">Gainers</button>
+        <button onclick="setMTab('losers')" data-mt="losers" class="mt-btn px-2.5 py-1 rounded bg-[#0D1322] text-slate-300 text-xs">Losers</button>
+        <button onclick="setMTab('breakout')" data-mt="breakout" class="mt-btn px-2.5 py-1 rounded bg-[#0D1322] text-slate-300 text-xs">Breakout</button>
+        <button onclick="setMTab('active')" data-mt="active" class="mt-btn px-2.5 py-1 rounded bg-[#0D1322] text-slate-300 text-xs">Active</button>
+        <select id="secSel" onchange="renderMovers()" class="bg-[#090E1B] border border-slate-700 rounded px-2 py-1 text-xs text-white"><option value="ALL">ALL F&amp;O</option></select>
+      </div>
+      <div id="moversList" class="bg-[#090E1B] border border-slate-800 rounded-xl divide-y divide-slate-800/80 px-2"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: BOSS SETUP (PDH/PDL + LOW VOL) -->
+  <section id="view-boss" class="hidden space-y-3">
+    <div class="flex justify-between items-center">
+      <div class="text-sm font-bold text-amber-300">🎯 Boss Setup (PDH/PDL + 5m LowVol)</div>
+      <button onclick="loadBossSetup()" class="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold text-xs">↻ Scan Now</button>
+    </div>
+    <div id="bossHdr" class="bg-[#090E1B] border border-amber-500/30 rounded-xl p-3 text-xs text-slate-300">Tap Scan Now to find stocks above PDH in Top Sector &amp; below PDL in Weakest Sector...</div>
+    <div id="bossList" class="space-y-2"></div>
+  </section>
+
+  <!-- TAB 3: JK AI AGENT -->
+  <section id="view-ai" class="hidden flex flex-col bg-[#090E1B] border border-cyan-500/25 rounded-2xl p-3 min-h-[68vh]">
+    <div class="flex items-center gap-2.5 pb-2.5 border-b border-slate-800">
+      <button id="orb" onclick="mic()" class="relative w-14 h-14 shrink-0 flex items-center justify-center focus:outline-none">
+        <span class="r1 absolute inset-0 rounded-full border-2 border-dashed opacity-75"></span>
+        <span class="r2 absolute inset-1 rounded-full border-2 border-dotted opacity-90"></span>
+        <span class="core w-9 h-9 rounded-full flex items-center justify-center text-slate-950 font-bold text-xs">JK</span>
+      </button>
+      <div class="flex-1 min-w-0">
+        <div id="mst" class="text-xs font-mono text-cyan-300 truncate">Tap Orb &amp; Speak, Boss</div>
+        <div class="flex flex-wrap gap-1 mt-1 text-[10px]">
+          <button onclick="send('JK')" class="px-2 py-0.5 rounded bg-cyan-950 border border-cyan-500/40 text-cyan-300">Say "JK"</button>
+          <button onclick="send('Boss setup dikhao')" class="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/40 text-amber-300">🎯 Boss Setup</button>
+          <button onclick="send('Market ki khabar aur breakout')" class="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300">📰 News+Picks</button>
+          <button onclick="send('NSE heatmap kholo')" class="px-2 py-0.5 rounded bg-[#0D1322] border border-slate-700">NSE Heatmap</button>
+          <button onclick="promptVideo()" class="px-2 py-0.5 rounded bg-purple-950/60 border border-purple-500/40 text-purple-300">🎥 Video Setup</button>
+        </div>
+      </div>
+    </div>
+    <div id="chat" class="flex-1 overflow-y-auto space-y-2 py-3 pr-1 max-h-[45vh]"></div>
+    <form onsubmit="sub(event)" class="flex gap-2 pt-2 border-t border-slate-800">
+      <input id="inp" type="text" placeholder="Command ya YouTube link paste karein, Boss..." class="flex-1 px-3 py-2 rounded-xl bg-[#050811] border border-cyan-500/30 text-xs text-white outline-none"/>
+      <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-bold text-xs">Send</button>
+    </form>
+  </section>
+</main>
+
+<!-- BOTTOM NAV (MOBILE FRIENDLY) -->
+<nav class="fixed bottom-0 inset-x-0 z-30 bg-[#050811]/95 backdrop-blur border-t border-slate-800 grid grid-cols-3 py-2 text-xs font-bold">
+  <button onclick="switchMain('board')" id="nav-board" class="text-sky-400 flex flex-col items-center"><span>📊 Live F&amp;O</span></button>
+  <button onclick="switchMain('boss')" id="nav-boss" class="text-slate-400 flex flex-col items-center"><span>🎯 Boss Setup</span></button>
+  <button onclick="switchMain('ai')" id="nav-ai" class="text-slate-400 flex flex-col items-center"><span>🤖 JK AI</span></button>
+</nav>
+
+<!-- SECTOR MODAL -->
+<div id="secMod" class="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-3">
+  <div class="w-full max-w-lg bg-[#090E1B] border border-cyan-500/30 rounded-2xl p-4 flex flex-col max-h-[82vh]">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+      <div><h3 id="smTitle" class="text-base font-bold text-white">SECTOR</h3><span id="smMeta" class="text-xs font-mono text-slate-400"></span></div>
+      <button onclick="document.getElementById('secMod').classList.add('hidden')" class="px-3 py-1 rounded bg-red-950/60 border border-red-500/40 text-red-300 text-xs font-bold">✕ Close</button>
+    </div>
+    <div id="smList" class="flex-1 overflow-y-auto divide-y divide-slate-800 mt-2"></div>
   </div>
 </div>
 
-<div class="min-h-screen flex flex-col max-w-[430px] mx-auto relative overflow-hidden">
-
-  <!-- TAB 1: JK ULTRON HUD -->
-  <section id="tab-ai" class="tv flex-1 flex flex-col pb-20 relative">
-    <div class="pointer-events-none absolute inset-x-0 bottom-14 h-32 hud-grid opacity-45"></div>
-    <header class="sticky top-0 z-20 bg-[#050811]/90 backdrop-blur border-b border-cyan-500/20 px-4 py-2.5 flex items-center justify-between">
-      <div>
-        <div class="text-xs font-mono tracking-widest text-cyan-400 font-bold">JK // ONLINE</div>
-        <div class="text-[11px] text-slate-400">Personal Ultron Boss AI</div>
+<!-- FULL CHART MODAL -->
+<div id="chartMod" class="hidden fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-2">
+  <div class="w-full max-w-5xl bg-[#090E1B] border border-cyan-500/30 rounded-2xl p-3 space-y-2">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+      <div class="flex items-center gap-2">
+        <span id="cTitle" class="text-sm sm:text-base font-bold text-white">NIFTY 50</span>
+        <span id="cLtp" class="font-mono text-xs sm:text-sm font-bold text-cyan-300">--</span>
+        <span id="cChg" class="font-mono text-[11px]">--</span>
+        <span id="cTimer" class="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-500/40 text-amber-300 font-mono text-[11px]">⏱ --:--</span>
       </div>
-      <div class="flex gap-1.5">
-        <button id="wake-btn" onclick="toggleWake()" class="px-2 py-1 rounded-lg bg-[#0D1322] border border-cyan-500/30 text-[11px] text-cyan-300">Wake: ON</button>
-        <button id="tts-btn" onclick="toggleTTS()" class="px-2 py-1 rounded-lg bg-[#0D1322] border border-[#1E293B] text-[11px] text-cyan-300">🔊</button>
-        <button onclick="openSet()" class="px-2 py-1 rounded-lg bg-[#0D1322] border border-[#1E293B] text-xs">⚙️</button>
+      <div class="flex flex-wrap items-center gap-1 text-[11px]">
+        <button onclick="setTf('1m')" data-tf="1m" class="tf-btn px-2 py-1 rounded bg-[#0D1322] font-mono">1m</button>
+        <button onclick="setTf('5m')" data-tf="5m" class="tf-btn px-2 py-1 rounded bg-sky-400 text-slate-950 font-bold font-mono">5m</button>
+        <button onclick="setTf('10m')" data-tf="10m" class="tf-btn px-2 py-1 rounded bg-[#0D1322] font-mono">10m</button>
+        <button onclick="setTf('15m')" data-tf="15m" class="tf-btn px-2 py-1 rounded bg-[#0D1322] font-mono">15m</button>
+        <button onclick="setTf('1D')" data-tf="1D" class="tf-btn px-2 py-1 rounded bg-[#0D1322] font-mono">1D</button>
+        <button id="btnBox" onclick="setDraw('box')" class="px-2 py-1 rounded bg-[#0D1322] border border-cyan-500/40 text-cyan-300">📦 Box</button>
+        <button id="btnLine" onclick="setDraw('line')" class="px-2 py-1 rounded bg-[#0D1322] border border-amber-500/40 text-amber-300">📐 Line</button>
+        <button id="btnH" onclick="setDraw('hline')" class="px-2 py-1 rounded bg-[#0D1322] border border-slate-600 text-slate-200">➖ H</button>
+        <button onclick="drawHLine('DAY_HIGH')" class="px-2 py-1 rounded bg-emerald-950/70 text-emerald-300">+H</button>
+        <button onclick="drawHLine('DAY_LOW')" class="px-2 py-1 rounded bg-red-950/70 text-red-300">+L</button>
+        <button onclick="clearDraw()" class="px-2 py-1 rounded bg-[#0D1322] text-slate-400">Clr</button>
+        <button onclick="closeChart()" class="px-2.5 py-1 rounded bg-red-950/60 border border-red-500/40 text-red-300 font-bold">✕</button>
       </div>
-    </header>
-
-    <main class="flex-1 flex flex-col justify-between px-4 py-2 gap-2 relative z-10">
-      <!-- Animated Concentric HUD Orb -->
-      <div class="flex flex-col items-center pt-1">
-        <button id="orb" onclick="mic()" class="relative w-24 h-24 flex items-center justify-center focus:outline-none">
-          <span class="ring1 absolute inset-0 rounded-full border-2 border-dashed opacity-75"></span>
-          <span class="ring2 absolute inset-2 rounded-full border-2 border-dotted opacity-85"></span>
-          <span class="orb-core w-14 h-14 rounded-full flex items-center justify-center text-slate-950 font-bold"><span class="ico text-2xl">mic</span></span>
-        </button>
-        <span id="mst" class="text-[11px] font-mono text-cyan-300/80 mt-1">Tap Orb &amp; say "JK" or command</span>
-      </div>
-
-      <!-- Transcript -->
-      <div id="chat" class="flex-1 space-y-2 overflow-y-auto max-h-[38vh] pr-1"></div>
-
-      <!-- Quick Commands + Input -->
-      <div class="space-y-2 pt-1">
-        <div class="flex gap-1.5 overflow-x-auto no-sb text-[11px]">
-          <button onclick="send('JK')" class="px-2.5 py-1 rounded-full bg-cyan-950/70 border border-cyan-400/40 text-cyan-300 whitespace-nowrap">Say "JK"</button>
-          <button onclick="send('NSE website kholo')" class="px-2.5 py-1 rounded-full bg-[#0D1322] border border-[#1E293B] whitespace-nowrap">NSE Website</button>
-          <button onclick="send('Aaj ke top 5 gainer, 5 loser aur sector batao')" class="px-2.5 py-1 rounded-full bg-[#0D1322] border border-[#1E293B] whitespace-nowrap">Gainer+Loser+Sector</button>
-          <button onclick="send('Google par aaj ki gold rate dhundho')" class="px-2.5 py-1 rounded-full bg-[#0D1322] border border-[#1E293B] whitespace-nowrap">Google Search</button>
-          <button onclick="send('Morning briefing do')" class="px-2.5 py-1 rounded-full bg-[#0D1322] border border-[#1E293B] whitespace-nowrap">Briefing</button>
-        </div>
-        <form onsubmit="subChat(event)" class="flex gap-2">
-          <input id="inp" type="text" placeholder="Boliye ya likhiye Boss (Website, Search, Market)..." class="flex-1 px-3 py-2.5 rounded-xl bg-[#0D1322] border border-cyan-500/30 text-sm text-white outline-none"/>
-          <button type="submit" class="px-4 py-2.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-sm">Send</button>
-        </form>
-      </div>
-    </main>
-  </section>
-
-  <!-- TAB 2: MARKET -->
-  <section id="tab-market" class="tv hidden flex-1 flex flex-col pb-20">
-    <header class="sticky top-0 z-20 bg-[#050811]/95 border-b border-[#1E293B] px-4 py-3 flex justify-between items-center">
-      <div><div class="text-sm font-bold">Original NSE Market</div><div id="mdate" class="text-[11px] text-slate-400">Loading...</div></div>
-      <button onclick="loadMkt(true)" class="px-3 py-1.5 rounded-lg bg-[#0D1322] border border-[#1E293B] text-xs text-cyan-400">Refresh</button>
-    </header>
-    <main id="mbody" class="p-4 space-y-4"><div class="py-16 text-center text-slate-400 text-sm">Fetching real NSE prices...</div></main>
-  </section>
-
-  <!-- TAB 3: CHARTS -->
-  <section id="tab-charts" class="tv hidden flex-1 flex flex-col pb-20">
-    <header class="sticky top-0 z-20 bg-[#050811]/95 border-b border-[#1E293B] px-4 py-3 space-y-2">
-      <div class="flex justify-between items-center">
-        <div><div id="ctitle" class="font-bold text-base">NIFTY 50</div><div class="text-xs font-mono"><span id="cltp">--</span> <span id="cchg"></span></div></div>
-        <div class="flex gap-1 bg-[#0D1322] p-1 rounded-lg border border-[#1E293B] text-[11px]">
-          <button onclick="setTf('1D')" data-tf="1D" class="tf px-2 py-1 rounded">1D</button>
-          <button onclick="setTf('1W')" data-tf="1W" class="tf px-2 py-1 rounded">1W</button>
-          <button onclick="setTf('1M')" data-tf="1M" class="tf px-2 py-1 rounded bg-sky-400 text-slate-950 font-bold">1M</button>
-          <button onclick="setTf('3M')" data-tf="3M" class="tf px-2 py-1 rounded">3M</button>
-          <button onclick="setTf('1Y')" data-tf="1Y" class="tf px-2 py-1 rounded">1Y</button>
-        </div>
-      </div>
-      <form onsubmit="goSym(event)" class="flex gap-2">
-        <input id="csym" type="text" placeholder="Search NSE stock (RELIANCE, ZOMATO, HAL)..." class="flex-1 px-3 py-1.5 rounded-lg bg-[#0D1322] border border-[#1E293B] text-xs text-white outline-none"/>
-        <button type="submit" class="px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 text-xs font-bold">Load</button>
-      </form>
-      <div class="flex gap-1.5 overflow-x-auto no-sb text-[11px]">
-        <button onclick="openChart('NIFTY 50')" class="px-2.5 py-1 rounded bg-[#0D1322] border border-[#1E293B] whitespace-nowrap">NIFTY 50</button>
-        <button onclick="openChart('BANK NIFTY')" class="px-2.5 py-1 rounded bg-[#0D1322] border border-[#1E293B] whitespace-nowrap">BANK NIFTY</button>
-        <button onclick="openChart('RELIANCE')" class="px-2.5 py-1 rounded bg-[#0D1322] border border-[#1E293B] whitespace-nowrap">RELIANCE</button>
-        <button onclick="openChart('TCS')" class="px-2.5 py-1 rounded bg-[#0D1322] border border-[#1E293B] whitespace-nowrap">TCS</button>
-        <button onclick="openChart('TATAMOTORS')" class="px-2.5 py-1 rounded bg-[#0D1322] border border-[#1E293B] whitespace-nowrap">TATAMOTORS</button>
-      </div>
-    </header>
-    <main class="p-3 space-y-2">
-      <div class="flex justify-between text-[11px] font-mono text-slate-400"><span id="ohlc">Touch chart for OHLC</span><span id="cst"></span></div>
-      <div id="tvc" class="w-full h-[360px] rounded-xl border border-[#1E293B] overflow-hidden"></div>
-    </main>
-  </section>
-
-  <!-- TAB 4: NOTEPAD + MEMORY -->
-  <section id="tab-notepad" class="tv hidden flex-1 flex flex-col pb-20">
-    <header class="sticky top-0 z-20 bg-[#050811]/95 border-b border-[#1E293B] px-4 py-3 flex justify-between items-center">
-      <div><div class="text-sm font-bold">Boss Notepad &amp; Memory</div><div class="text-[11px] text-slate-400">Notes, Tasks &amp; JK Memory</div></div>
-      <button onclick="newNote()" class="px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 text-xs font-bold">+ Note</button>
-    </header>
-    <main class="p-4 space-y-4">
-      <div class="bg-[#0D1322] border border-cyan-500/20 rounded-xl p-3 space-y-1.5">
-        <div class="text-xs font-bold text-cyan-400">JK MEMORY ("Yaad rakhna...")</div>
-        <div id="memlist" class="space-y-1 text-xs"></div>
-      </div>
-      <div class="bg-[#0D1322] border border-[#1E293B] rounded-xl p-3 space-y-2">
-        <div class="text-xs font-bold text-slate-300">REMINDERS &amp; TASKS</div>
-        <form onsubmit="addTask(event)" class="flex gap-2">
-          <input id="tinp" type="text" placeholder="Add reminder..." class="flex-1 px-3 py-1.5 rounded-lg bg-[#050811] border border-[#1E293B] text-xs text-white outline-none"/>
-          <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#1E293B] text-xs text-cyan-300">Add</button>
-        </form>
-        <div id="tlist" class="space-y-1 text-xs"></div>
-      </div>
-      <div id="nlist" class="space-y-3"></div>
-    </main>
-  </section>
-
-  <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-[#050811]/95 border-t border-[#1E293B] grid grid-cols-4 py-1.5 text-[11px] font-semibold">
-    <button onclick="tab('ai')" data-t="ai" class="nb flex flex-col items-center text-sky-400"><span class="ico">mic</span><span>JK AI</span></button>
-    <button onclick="tab('market')" data-t="market" class="nb flex flex-col items-center text-slate-400"><span class="ico">monitoring</span><span>Market</span></button>
-    <button onclick="tab('charts')" data-t="charts" class="nb flex flex-col items-center text-slate-400"><span class="ico">candlestick_chart</span><span>Charts</span></button>
-    <button onclick="tab('notepad')" data-t="notepad" class="nb flex flex-col items-center text-slate-400"><span class="ico">edit_note</span><span>Notepad</span></button>
-  </nav>
-
-  <div id="set-mod" class="hidden fixed inset-0 z-40 bg-black/75 flex items-center justify-center p-4">
-    <div class="w-full max-w-[380px] bg-[#0D1322] border border-[#1E293B] rounded-2xl p-5 space-y-3">
-      <div class="flex justify-between items-center"><span class="font-bold">JK // SETTINGS</span><button onclick="closeSet()">✕</button></div>
-      <label class="text-xs text-slate-300 block">Free Gemini API Key (aistudio.google.com)</label>
-      <input id="gkey" type="password" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-lg bg-[#050811] border border-[#1E293B] text-xs text-white"/>
-      <label class="text-xs text-slate-300 block pt-1">4-Digit PIN Lock (optional)</label>
-      <div class="flex gap-2">
-        <input id="gpin" type="password" maxlength="4" inputmode="numeric" placeholder="e.g. 1234" class="flex-1 px-3 py-2 rounded-lg bg-[#050811] border border-[#1E293B] text-xs text-white"/>
-        <button onclick="localStorage.removeItem('jk_pin');document.getElementById('gpin').value=''" class="px-3 rounded-lg bg-[#1E293B] text-xs">Clear</button>
-      </div>
-      <button onclick="saveSet()" class="w-full py-2.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-xs">Save Settings</button>
+    </div>
+    <form onsubmit="goSym(event)" class="flex gap-2">
+      <input id="csym" type="text" placeholder="Search stock (KPITTECH, LODHA, RELIANCE, NIFTY 50)..." class="flex-1 px-3 py-1.5 rounded-lg bg-[#050811] border border-slate-700 text-xs text-white outline-none"/>
+      <button type="submit" class="px-4 py-1.5 rounded-lg bg-sky-400 text-slate-950 text-xs font-bold">Load</button>
+    </form>
+    <div id="ohlc" class="text-[10px] font-mono text-slate-400 flex justify-between"><span>Touch chart for OHLC • Cyan=10 EMA</span><span id="drawHint" class="text-cyan-300"></span></div>
+    <div class="relative w-full h-[360px] rounded-xl border border-slate-800 overflow-hidden bg-[#050811]">
+      <div id="tvc" class="w-full h-full"></div>
+      <canvas id="drawCvs" class="absolute inset-0 pointer-events-none z-10"></canvas>
     </div>
   </div>
 </div>
 
-<script>
-window.onerror = function(m){ addMsg('ai', 'Error: ' + m); };
-var hist=[], tts=true, wakeOn=true, rec=null, listen=false, mkt=null, mtab='GAINERS', cSym='NIFTY 50', cTf='1M', chart=null, candle=null, vol=null, pbuf='';
-if(localStorage.getItem('jk_pin')) document.getElementById('pin-lock').classList.remove('hidden');
-function pk(d){ if(pbuf.length>=4)return; pbuf+=d; updP(); if(pbuf.length===4){ if(pbuf===localStorage.getItem('jk_pin')){document.getElementById('pin-lock').classList.add('hidden');pbuf='';updP();}else{document.getElementById('pin-msg').textContent='Wrong PIN!';pbuf='';setTimeout(updP,300);} } }
-function pb(){ pbuf=pbuf.slice(0,-1); updP(); }
-function updP(){ document.querySelectorAll('.pd').forEach(function(e,i){ e.className='pd w-3 h-3 rounded-full border '+(i<pbuf.length?'bg-cyan-400 border-cyan-400':'border-slate-500'); }); }
+<!-- SETTINGS -->
+<div id="setMod" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+  <div class="w-full max-w-sm bg-[#0D1322] border border-slate-700 rounded-2xl p-5 space-y-3">
+    <div class="flex justify-between font-bold"><span>JK Settings</span><button onclick="closeSet()">✕</button></div>
+    <label class="text-xs text-slate-300 block">Free Gemini API Key (aistudio.google.com/apikey)</label>
+    <input id="gkey" type="password" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-lg bg-[#050811] border border-slate-700 text-xs text-white"/>
+    <label class="text-xs text-slate-300 block">Voice</label>
+    <select id="voiceSel" class="w-full bg-[#050811] border border-slate-700 rounded-lg px-2 py-2 text-xs text-cyan-300">
+      <option value="hi-IN-MadhurNeural">Madhur (Male)</option>
+      <option value="hi-IN-SwaraNeural">Swara (Female)</option>
+    </select>
+    <button onclick="saveSet()" class="w-full py-2 rounded-xl bg-sky-400 text-slate-950 font-bold text-xs">Save</button>
+  </div>
+</div>
 
-function tab(t){
-  document.querySelectorAll('.tv').forEach(function(e){ e.classList.add('hidden'); });
-  document.getElementById('tab-'+t).classList.remove('hidden');
-  document.querySelectorAll('.nb').forEach(function(b){ b.className='nb flex flex-col items-center '+(b.getAttribute('data-t')===t?'text-sky-400':'text-slate-400'); });
-  if(t==='market'&&!mkt) loadMkt(false);
-  if(t==='charts') setTimeout(function(){ loadChart(cSym,cTf); },60);
-  if(t==='notepad'){ rMem(); rNotes(); rTasks(); }
+<audio id="aud" class="hidden"></audio>
+<script>
+var tts=true, rec=null, listen=false, curMTab='gainers', autoLive=true, boardData=null;
+var curSym='NIFTY 50', curTf='5m', tvChart=null, tvCandle=null, tvVol=null, tvEma=null, lastChart=null;
+var hLines=[], shapes=[], drawMode='', p1=null, chartReqId=0, chartBusy=false, cdTxt='--:--';
+
+function switchMain(v){
+  ['board','boss','ai'].forEach(function(k){
+    document.getElementById('view-'+k).classList.toggle('hidden', k!==v);
+    document.getElementById('nav-'+k).className=(k===v?(k==='boss'?'text-amber-300':'text-sky-400'):'text-slate-400')+' flex flex-col items-center';
+  });
+  if(v==='boss') loadBossSetup();
 }
-function toggleTTS(){ tts=!tts; document.getElementById('tts-btn').textContent=tts?'🔊':'🔇'; if(!tts&&'speechSynthesis'in window) speechSynthesis.cancel(); }
-function toggleWake(){ wakeOn=!wakeOn; document.getElementById('wake-btn').textContent=wakeOn?'Wake: ON':'Wake: OFF'; }
-function speak(txt,cb){
-  if(!tts||!('speechSynthesis'in window)){ if(cb)cb(); return; }
-  speechSynthesis.cancel();
-  var u=new SpeechSynthesisUtterance(txt.replace(/[*#<>_]/g,' ').slice(0,400));
-  u.lang='hi-IN'; u.onend=function(){if(cb)cb();}; u.onerror=function(){if(cb)cb();};
-  speechSynthesis.speak(u);
+function setSub(s){
+  document.getElementById('sub-sectors').classList.toggle('hidden', s!=='sectors');
+  document.getElementById('sub-movers').classList.toggle('hidden', s!=='movers');
+  document.getElementById('bSec').className='px-3 py-1.5 rounded-lg '+(s==='sectors'?'bg-sky-400 text-slate-950':'bg-[#0D1322] text-slate-300 border border-slate-700');
+  document.getElementById('bMov').className='px-3 py-1.5 rounded-lg '+(s==='movers'?'bg-sky-400 text-slate-950':'bg-[#0D1322] text-slate-300 border border-slate-700');
+  if(s==='movers') renderMovers();
+}
+
+function toggleTTS(){ tts=!tts; document.getElementById('ttsBtn').textContent=tts?'🔊':'🔇'; if(!tts) document.getElementById('aud').pause(); }
+function toggleAuto(){ autoLive=!autoLive; updAutoBtn(); }
+function updAutoBtn(){
+  var b=document.getElementById('autoBtn'), mOpen=boardData?boardData.marketOpen:false;
+  if(!mOpen){ b.textContent='⏸ Closed'; b.className='px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-[10px] font-mono text-slate-300'; }
+  else if(autoLive){ b.textContent='⚡ Live'; b.className='px-2 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-[10px] font-mono text-emerald-300'; }
+  else { b.textContent='⏸ Paused'; b.className='px-2 py-1 rounded-lg bg-amber-950/70 border border-amber-500/40 text-[10px] font-mono text-amber-300'; }
+}
+function esc(s){ return String(s).replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmtVol(v){ if(v>=1e7)return (v/1e7).toFixed(2)+'Cr'; if(v>=1e5)return (v/1e5).toFixed(2)+'L'; if(v>=1e3)return (v/1e3).toFixed(1)+'K'; return v; }
+function addMsg(role, txt, extra){
+  var b=document.getElementById('chat'), d=document.createElement('div');
+  d.className='flex '+(role==='user'?'justify-end':'justify-start');
+  d.innerHTML='<div class="max-w-[90%] rounded-2xl px-3 py-2 text-xs leading-relaxed '+(role==='user'?'bg-blue-700 text-white':'bg-[#0D1322] border border-cyan-500/25 text-slate-100')+'">'+esc(txt).replace(/\n/g,'<br/>')+(extra||'')+'</div>';
+  b.appendChild(d); b.scrollTop=b.scrollHeight;
+}
+function speak(txt, cb){
+  if(!tts){ if(cb) cb(); return; }
+  var orb=document.getElementById('orb'), aud=document.getElementById('aud'), v=document.getElementById('voiceSel').value;
+  orb.classList.add('active');
+  aud.src='/api/tts?text='+encodeURIComponent(txt.slice(0,380))+'&voice='+encodeURIComponent(v);
+  aud.onended=function(){ orb.classList.remove('active'); if(cb) cb(); };
+  aud.onerror=function(){ orb.classList.remove('active'); if(cb) cb(); };
+  aud.play().catch(function(){ orb.classList.remove('active'); if(cb) cb(); });
 }
 function mic(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition, orb=document.getElementById('orb'), st=document.getElementById('mst');
-  if(!SR){ st.textContent='Mic unsupported — type below, Boss'; return; }
+  if(!SR){ st.textContent='Mic unsupported'; return; }
   if(listen&&rec){ rec.stop(); return; }
   rec=new SR(); rec.lang='en-IN';
-  rec.onstart=function(){ listen=true; orb.classList.add('orb-active'); st.textContent='Sun raha hoon Boss...'; };
+  rec.onstart=function(){ listen=true; orb.classList.add('active'); st.textContent='Sun raha hoon Boss...'; };
   rec.onresult=function(e){ send(e.results[0][0].transcript); };
-  rec.onerror=function(){ st.textContent='Mic error — type below'; };
-  rec.onend=function(){ listen=false; orb.classList.remove('orb-active'); st.textContent='Tap Orb & say "JK" or command'; };
+  rec.onerror=function(){ st.textContent='Mic error'; };
+  rec.onend=function(){ listen=false; orb.classList.remove('active'); st.textContent='Tap Orb & Speak, Boss'; };
   rec.start();
 }
-function applyThemeColor(txt){
-  var l=txt.toLowerCase(), map={purple:'#A855F7',violet:'#A855F7',green:'#10B981',red:'#EF4444',gold:'#F59E0B',blue:'#38BDF8',cyan:'#38BDF8'};
-  Object.keys(map).forEach(function(k){ if(l.indexOf(k)!==-1) document.documentElement.style.setProperty('--hud', map[k]); });
-}
-function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function addMsg(role,html,extra){
-  var b=document.getElementById('chat'), d=document.createElement('div');
-  d.className='flex '+(role==='user'?'justify-end':'justify-start');
-  d.innerHTML='<div class="max-w-[88%] rounded-2xl px-3.5 py-2 text-[13px] '+(role==='user'?'bg-blue-700 text-white':'bg-[#0D1322] border border-cyan-500/20')+'">'+html+(extra||'')+'</div>';
-  b.appendChild(d); b.scrollTop=b.scrollHeight;
-}
-function subChat(e){ e.preventDefault(); var i=document.getElementById('inp'), v=i.value.trim(); if(!v)return; i.value=''; send(v); }
+function promptVideo(){ var u=prompt('YouTube Trading Video link paste karein Boss:'); if(u && u.trim()) send('Is video ka setup batao: '+u.trim()); }
+function sub(e){ e.preventDefault(); var i=document.getElementById('inp'), v=i.value.trim(); if(!v) return; i.value=''; send(v); }
 function send(txt){
-  if(!txt||!txt.trim())return;
-  applyThemeColor(txt);
-  addMsg('user',esc(txt)); hist.push({role:'user',text:txt});
-  if(/yaad dilana|remind|task/i.test(txt)) addTaskVal(txt);
-  var b=document.getElementById('chat'), ld=document.createElement('div');
-  ld.className='text-xs text-cyan-400 font-mono'; ld.textContent='JK processing...';
-  b.appendChild(ld); b.scrollTop=b.scrollHeight;
-  fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:txt,history:hist,memory:getMem(),apiKey:localStorage.getItem('jk_gemini_key')||''})})
-  .then(function(r){return r.json();})
+  if(!txt||!txt.trim()) return;
+  addMsg('user', txt);
+  fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:txt,apiKey:localStorage.getItem('jk_key')||''})})
+  .then(function(r){ return r.json(); })
   .then(function(d){
-    ld.remove(); var rep=d.reply||'Ji Boss!'; hist.push({role:'ai',text:rep});
-    if(d.remember) saveMem(d.remember);
     var ex='';
-    if(d.action&&d.action.url) ex+='<br/><a href="'+d.action.url+'" target="_blank" class="mt-2 inline-block px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 font-bold text-xs">'+esc(d.action.label)+'</a>';
-    if(d.note&&d.note.content){ saveN(d.note.title||'JK Report',d.note.content); ex+='<div class="mt-1.5 text-[11px] text-emerald-400">✓ Saved to Boss Notepad</div>'; }
-    if(d.chartSymbol) ex+='<br/><button onclick="openChart(\''+d.chartSymbol+'\')" class="mt-2 px-3 py-1 rounded-lg bg-[#1E293B] border border-cyan-500/40 text-cyan-300 text-xs">Open '+esc(d.chartSymbol)+' Chart</button>';
-    addMsg('ai',esc(rep).replace(/\n/g,'<br/>'),ex);
-    if(d.chartSymbol) setTimeout(function(){openChart(d.chartSymbol);},600);
-    speak(rep,function(){ if(d.wake&&wakeOn) setTimeout(mic,250); });
-  }).catch(function(){ ld.remove(); addMsg('ai','Boss, server connect nahi hua.'); });
+    if(d.actionUrl) ex+='<br/><a href="'+d.actionUrl+'" target="_blank" class="mt-2 inline-block px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 font-bold text-xs">'+esc(d.actionLabel||'Open')+'</a>';
+    if(d.picks && d.picks.length){
+      ex+='<div class="mt-2 flex flex-wrap gap-1">'+d.picks.map(function(p){
+        return '<button onclick="openChart(\''+p.sym+'\',\'5m\')" class="px-2 py-1 rounded bg-cyan-950 border border-cyan-500/40 text-cyan-300 text-[11px] font-semibold">📊 '+p.sym+' ('+(p.pos?'+':'')+p.chgPct+'%)</button>';
+      }).join('')+'</div>';
+    } else if(d.chartSymbol){
+      ex+='<br/><button onclick="openChart(\''+d.chartSymbol+'\',\''+(d.chartTf||'5m')+'\')" class="mt-1.5 px-2.5 py-1 rounded bg-sky-400 text-slate-950 font-bold text-[11px]">📊 Open '+d.chartSymbol+'</button>';
+    }
+    addMsg('ai', d.reply, ex);
+    if(d.drawLine) openChart(curSym, curTf, function(){ drawHLine(d.drawLine); });
+    else if(d.chartSymbol) openChart(d.chartSymbol, d.chartTf||'5m');
+    speak(d.reply, function(){ if(d.wake) setTimeout(mic,250); });
+  }).catch(function(){ addMsg('ai', 'Boss, connection check karein.'); });
 }
 
-function loadMkt(f){
-  var mb=document.getElementById('mbody'); mb.innerHTML='<div class="py-16 text-center text-slate-400 text-sm">Fetching real NSE prices...</div>';
-  fetch('/api/market'+(f?'?refresh=true':'')).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
-  .then(function(d){ mkt=d; document.getElementById('mdate').textContent='Real NSE • '+d.date; renderMkt(); })
-  .catch(function(e){ mb.innerHTML='<div class="py-12 text-center text-red-400 text-sm">'+e.message+'</div>'; });
+function loadBossSetup(){
+  document.getElementById('bossHdr').textContent='Scanning Strongest Sector (>PDH) & Weakest Sector (<PDL) on 5m candles...';
+  fetch('/api/boss-setup').then(function(r){ return r.json(); }).then(function(d){
+    var nb=d.niftyBreadth||{adv:0,dec:0,bias:'BULLISH'};
+    document.getElementById('bossHdr').innerHTML=
+      '<div class="flex flex-wrap justify-between items-center gap-2">' +
+      '<span>Nifty 50: <strong class="'+(nb.bias==='BULLISH'?'text-emerald-400':'text-red-400')+'">'+nb.adv+' Adv / '+nb.dec+' Dec ('+nb.bias+')</strong></span>' +
+      '<span>Strong: <strong class="text-emerald-300">'+(d.strongSector?d.strongSector.name:'--')+'</strong> • Weak: <strong class="text-red-300">'+(d.weakSector?d.weakSector.name:'--')+'</strong></span></div>';
+    var all=(d.matches||[]).concat(d.nearMatches||[]);
+    if(!all.length){ document.getElementById('bossList').innerHTML='<div class="text-center py-8 text-slate-400 text-xs">Abhi koi PDH/PDL + LowVol setup nahi mila.</div>'; return; }
+    document.getElementById('bossList').innerHTML=all.map(function(m){
+      var ready=m.pattern.indexOf('3 ')===0;
+      return '<div onclick="openBossChart(\''+m.sym+'\','+m.entry+','+m.sl+')" class="bg-[#090E1B] border '+(ready?'border-amber-400/70':'border-slate-800')+' rounded-xl p-3 flex justify-between items-center cursor-pointer">' +
+        '<div><div class="flex flex-wrap items-center gap-1.5"><span class="text-sm font-bold text-white">'+m.sym+'</span>' +
+        '<span class="px-2 py-0.5 rounded text-[10px] font-bold '+(m.side==='BULL'?'bg-emerald-950 text-emerald-300':'bg-red-950 text-red-300')+'">'+m.pattern+'</span></div>' +
+        '<div class="text-[11px] font-mono text-slate-400 mt-1">'+m.sector+' • '+m.candleTime+' • Entry: <span class="text-emerald-300">₹'+m.entry+'</span> | SL: <span class="text-red-300">₹'+m.sl+'</span></div></div>' +
+        '<div class="text-right font-mono"><div class="text-sm font-bold">₹'+m.ltp+'</div><div class="text-xs '+(m.pos?'text-emerald-400':'text-red-400')+'">'+(m.pos?'+':'')+m.chgPct+'%</div></div></div>';
+    }).join('');
+  }).catch(function(){ document.getElementById('bossHdr').textContent='Setup scan error.'; });
 }
-function setMt(t){ mtab=t; renderMkt(); }
-function renderMkt(){
-  var d=mkt; if(!d)return;
-  var h='<div class="grid grid-cols-3 gap-2">'+d.indices.map(function(i){
-    return '<div onclick="openChart(\''+i.name+'\')" class="bg-[#0D1322] border border-[#1E293B] rounded-xl p-2.5"><div class="text-[10px] text-slate-400 truncate">'+i.name+'</div><div class="font-mono text-xs font-bold mt-1">'+Number(i.ltp).toLocaleString('en-IN')+'</div><div class="font-mono text-[11px] '+(i.pos?'text-emerald-400':'text-red-400')+'">'+(i.pos?'+':'')+i.chgPct+'%</div></div>';
-  }).join('')+'</div>';
-  h+='<div><div class="text-xs font-bold text-slate-400 mb-2">REAL SECTORS</div><div class="grid grid-cols-2 gap-2">'+d.sectors.map(function(s){
-    var c=s.tone==='bull'?'border-emerald-500/40 text-emerald-300':(s.tone==='bear'?'border-red-500/40 text-red-300':'border-[#1E293B]');
-    return '<div class="px-3 py-2 rounded-xl bg-[#0D1322] border '+c+' flex justify-between text-xs"><span>'+s.name+'</span><span class="font-mono">'+(s.avgChg>=0?'+':'')+s.avgChg+'%</span></div>';
-  }).join('')+'</div></div>';
-  h+='<div class="grid grid-cols-3 gap-1 bg-[#0D1322] p-1 rounded-xl border border-[#1E293B] text-xs font-bold">'+['GAINERS','LOSERS','ACTIVE'].map(function(t){
-    return '<button onclick="setMt(\''+t+'\')" class="py-1.5 rounded-lg '+(mtab===t?'bg-sky-400 text-slate-950':'text-slate-400')+'">'+(t==='GAINERS'?'Gainers':(t==='LOSERS'?'Losers':'Active'))+'</button>';
-  }).join('')+'</div>';
-  var rows=mtab==='GAINERS'?d.gainers:(mtab==='LOSERS'?d.losers:d.active);
-  h+='<div class="bg-[#0D1322] border border-[#1E293B] rounded-xl divide-y divide-[#1E293B] px-3">'+rows.map(function(s){
-    return '<div onclick="openChart(\''+s.sym+'\')" class="py-2.5 flex justify-between"><div><div class="text-sm font-semibold">'+s.sym+'</div><div class="text-[11px] text-slate-400">'+s.sector+' • '+s.vol+'</div></div><div class="text-right font-mono"><div class="text-sm">₹'+Number(s.ltp).toLocaleString('en-IN')+'</div><div class="text-xs '+(s.pos?'text-emerald-400':'text-red-400')+'">'+(s.pos?'+':'')+s.chgPct+'%</div></div></div>';
-  }).join('')+'</div>';
-  document.getElementById('mbody').innerHTML=h;
+function openBossChart(sym, entry, sl){
+  openChart(sym, '5m', function(){
+    if(tvCandle){
+      hLines.push(tvCandle.createPriceLine({price:entry,color:'#10B981',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'ENTRY'}));
+      hLines.push(tvCandle.createPriceLine({price:sl,color:'#F87171',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'SL'}));
+    }
+  });
 }
 
-function openChart(s){ cSym=s; tab('charts'); }
-function setTf(t){ cTf=t; document.querySelectorAll('.tf').forEach(function(b){ b.className='tf px-2 py-1 rounded '+(b.getAttribute('data-tf')===t?'bg-sky-400 text-slate-950 font-bold':''); }); loadChart(cSym,cTf); }
-function goSym(e){ e.preventDefault(); var v=document.getElementById('csym').value.trim(); if(v){ cSym=v.toUpperCase(); loadChart(cSym,cTf); } }
-function loadChart(s,t){
-  var box=document.getElementById('tvc'), st=document.getElementById('cst'); st.textContent='Loading...';
-  fetch('/api/chart/'+encodeURIComponent(s)+'?tf='+t).then(function(r){if(!r.ok)throw new Error('Not found');return r.json();})
+function setMTab(t){
+  curMTab=t;
+  document.querySelectorAll('.mt-btn').forEach(function(b){
+    var on=b.getAttribute('data-mt')===t;
+    b.className='mt-btn px-2.5 py-1 rounded text-xs '+(on?'bg-sky-400 text-slate-950 font-bold':'bg-[#0D1322] text-slate-300');
+  });
+  renderMovers();
+}
+function renderMovers(){
+  if(!boardData) return;
+  var sec=document.getElementById('secSel').value||'ALL';
+  var rows=boardData.stocks.filter(function(s){ return sec==='ALL' || s.sector===sec; });
+  if(curMTab==='losers') rows.sort(function(a,b){ return a.chgPct-b.chgPct; });
+  else if(curMTab==='breakout'){ rows=rows.filter(function(s){ return s.pos; }); rows.sort(function(a,b){ return (b.nearBrk-a.nearBrk)||(b.volX-a.volX)||(b.chgPct-a.chgPct); }); }
+  else if(curMTab==='active') rows.sort(function(a,b){ return b.volX-a.volX; });
+  else rows.sort(function(a,b){ return b.chgPct-a.chgPct; });
+
+  document.getElementById('moversList').innerHTML=rows.slice(0,60).map(function(s){
+    return '<div onclick="openChart(\''+s.sym+'\',\'5m\')" class="py-2.5 px-1 flex justify-between items-center cursor-pointer">' +
+      '<div><div class="text-sm font-bold">'+s.sym+'</div><div class="text-[11px] text-slate-400">'+s.sector+' • Vol '+s.volX+'x • RSI '+s.rsi+'</div></div>' +
+      '<div class="text-right font-mono"><div class="text-sm font-bold">₹'+Number(s.ltp).toLocaleString('en-IN')+'</div>' +
+      '<div class="text-xs '+(s.pos?'text-emerald-400':'text-red-400')+'">'+(s.pos?'+':'')+s.chg+' ('+(s.pos?'+':'')+s.chgPct+'%)</div></div></div>';
+  }).join('');
+}
+
+function loadBoard(force){
+  fetch('/api/live-board'+(force?'?refresh=true':''))
+  .then(function(r){ if(!r.ok) throw new Error('Wait'); return r.json(); })
   .then(function(d){
-    st.textContent=d.tf; document.getElementById('ctitle').textContent=d.displaySymbol;
-    document.getElementById('cltp').textContent='₹'+Number(d.ltp).toLocaleString('en-IN');
-    var c=document.getElementById('cchg'); c.textContent=(d.pos?'+':'')+d.chg+' ('+(d.pos?'+':'')+d.chgPct+'%)';
-    c.className=d.pos?'text-emerald-400':'text-red-400';
-    if(!chart){
-      chart=LightweightCharts.createChart(box,{width:box.clientWidth||370,height:360,layout:{background:{color:'#050811'},textColor:'#94A3B8'},grid:{vertLines:{color:'#0D1322'},horzLines:{color:'#0D1322'}},timeScale:{borderColor:'#1E293B',timeVisible:true}});
-      candle=chart.addCandlestickSeries({upColor:'#10B981',downColor:'#F87171',borderVisible:false,wickUpColor:'#10B981',wickDownColor:'#F87171'});
-      vol=chart.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:''});
-      vol.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}});
-      chart.subscribeCrosshairMove(function(p){ var b=p&&p.seriesData&&p.seriesData.get(candle); if(b) document.getElementById('ohlc').textContent='O:'+b.open+' H:'+b.high+' L:'+b.low+' C:'+b.close; });
-    } else chart.applyOptions({width:box.clientWidth||370});
-    candle.setData(d.candles); vol.setData(d.volumes); chart.timeScale().fitContent();
-  }).catch(function(e){ st.textContent=e.message; });
+    boardData=d; updAutoBtn();
+    document.getElementById('hdrDate').textContent='Real F&O • '+d.date+' • '+d.updatedAt;
+    var b=d.fnoBreadth;
+    document.getElementById('advTxt').textContent='F&O Adv: '+b.adv+' ('+b.advPct+'%)';
+    document.getElementById('totTxt').textContent='Total: '+b.total;
+    document.getElementById('decTxt').textContent='Dec: '+b.dec+' ('+(100-b.advPct)+'%)';
+    document.getElementById('advBar').style.width=b.advPct+'%';
+
+    document.getElementById('idxStrip').innerHTML=d.indices.map(function(i){
+      return '<div onclick="openChart(\''+i.name+'\',\'5m\')" class="shrink-0 bg-[#0D1322] border border-slate-800 rounded-lg px-2.5 py-1 flex items-center gap-2 cursor-pointer">' +
+        '<span class="text-slate-300 font-semibold">'+i.name+'</span><span>'+Number(i.ltp).toLocaleString('en-IN')+'</span>' +
+        '<span class="'+(i.pos?'text-emerald-400':'text-red-400')+'">'+(i.pos?'+':'')+i.chgPct+'%</span></div>';
+    }).join('');
+
+    var sel=document.getElementById('secSel');
+    if(sel.options.length<=1){ d.sectors.forEach(function(s){ var o=document.createElement('option'); o.value=s.name; o.textContent=s.name; sel.appendChild(o); }); }
+    var maxAbs=Math.max.apply(null, d.sectors.map(function(x){ return Math.abs(x.avgChg); }).concat([1]));
+    document.getElementById('secBars').innerHTML=d.sectors.map(function(s){
+      var h=Math.max(Math.round((Math.abs(s.avgChg)/maxAbs)*66), 8);
+      return '<div onclick="openSector(\''+s.name+'\')" class="shrink-0 w-14 flex flex-col items-center cursor-pointer">' +
+        '<span class="text-[9px] font-mono mb-1 '+(s.pos?'text-emerald-400':'text-red-400')+'">'+(s.pos?'+':'')+s.avgChg+'%</span>' +
+        '<div class="w-7 rounded-t '+(s.pos?'bg-emerald-500':'bg-red-500')+'" style="height:'+h+'px"></div>' +
+        '<span class="text-[9px] text-slate-300 mt-1 truncate w-full text-center">'+s.name+'</span></div>';
+    }).join('');
+
+    document.getElementById('secCards').innerHTML=d.sectors.map(function(s){
+      var top3=s.stocks.slice(0,3).map(function(st){
+        return '<div class="flex justify-between text-[11px] font-mono"><span>'+st.sym+'</span><span class="'+(st.pos?'text-emerald-400':'text-red-400')+'">'+(st.pos?'+':'')+st.chgPct+'%</span></div>';
+      }).join('');
+      return '<div onclick="openSector(\''+s.name+'\')" class="bg-[#090E1B] border '+(s.pos?'border-emerald-500/30':'border-red-500/30')+' rounded-xl p-2.5 cursor-pointer space-y-1">' +
+        '<div class="flex justify-between items-center"><span class="text-xs font-bold text-white">'+s.name+'</span>' +
+        '<span class="text-xs font-mono font-bold '+(s.pos?'text-emerald-400':'text-red-400')+'">'+(s.pos?'+':'')+s.avgChg+'%</span></div>' +
+        '<div class="text-[10px] font-mono text-slate-400">'+s.adv+' Up | '+s.dec+' Down ('+s.stocks.length+')</div>' +
+        '<div class="pt-1 border-t border-slate-800 space-y-0.5">'+top3+'</div></div>';
+    }).join('');
+    renderMovers();
+  }).catch(function(){});
+}
+function openSector(name){
+  if(!boardData) return;
+  var sec=boardData.sectors.find(function(x){ return x.name===name; }); if(!sec) return;
+  document.getElementById('smTitle').textContent=sec.name+' ('+(sec.pos?'+':'')+sec.avgChg+'%)';
+  document.getElementById('smMeta').textContent=sec.adv+' Up • '+sec.dec+' Down • Tap stock for Chart';
+  document.getElementById('smList').innerHTML=sec.stocks.map(function(s){
+    return '<div onclick="document.getElementById(\'secMod\').classList.add(\'hidden\');openChart(\''+s.sym+'\',\'5m\')" class="py-2.5 flex justify-between items-center cursor-pointer px-1">' +
+      '<div><div class="text-sm font-bold text-white">'+s.sym+'</div><div class="text-[11px] font-mono text-slate-400">Vol '+s.volX+'x • RSI '+s.rsi+'</div></div>' +
+      '<div class="text-right font-mono"><div class="text-sm font-bold">₹'+Number(s.ltp).toLocaleString('en-IN')+'</div>' +
+      '<div class="text-xs '+(s.pos?'text-emerald-400':'text-red-400')+'">'+(s.pos?'+':'')+s.chgPct+'%</div></div></div>';
+  }).join('');
+  document.getElementById('secMod').classList.remove('hidden');
 }
 
-function getMem(){ return JSON.parse(localStorage.getItem('jk_memory')||'[]'); }
-function saveMem(f){ var m=getMem(); m.unshift(f); localStorage.setItem('jk_memory',JSON.stringify(m.slice(0,20))); rMem(); }
-function delMem(i){ var m=getMem(); m.splice(i,1); localStorage.setItem('jk_memory',JSON.stringify(m)); rMem(); }
-function rMem(){ var m=getMem(); document.getElementById('memlist').innerHTML=m.length?m.map(function(x,i){ return '<div class="flex justify-between py-0.5"><span>• '+esc(x)+'</span><button onclick="delMem('+i+')" class="text-slate-500">✕</button></div>'; }).join(''):'<div class="text-slate-500">Koi memory nahi. Boliye: "Yaad rakhna mera naam..."</div>'; }
-
-function getN(){ return JSON.parse(localStorage.getItem('jk_notes')||'[]'); }
-function saveN(t,c){ var n=getN(); n.unshift({id:Date.now(),t:t,c:c,tm:new Date().toLocaleString()}); localStorage.setItem('jk_notes',JSON.stringify(n.slice(0,40))); rNotes(); }
-function newNote(){ var t=prompt('Title:'); if(!t)return; var c=prompt('Note:'); if(c!==null)saveN(t,c); }
-function delN(id){ localStorage.setItem('jk_notes',JSON.stringify(getN().filter(function(x){return x.id!==id;}))); rNotes(); }
-function shN(id){ var n=getN().find(function(x){return x.id===id;}); if(n) window.open('https://wa.me/?text='+encodeURIComponent(n.t+'\n'+n.c),'_blank'); }
-function rNotes(){
-  var n=getN();
-  document.getElementById('nlist').innerHTML=n.length?n.map(function(x){
-    return '<div class="bg-[#0D1322] border border-[#1E293B] rounded-xl p-3 space-y-1"><div class="flex justify-between"><div><div class="text-sm font-bold">'+esc(x.t)+'</div><div class="text-[10px] text-slate-400">'+x.tm+'</div></div><div class="flex gap-2 text-xs"><button onclick="shN('+x.id+')" class="text-emerald-400">Share</button><button onclick="delN('+x.id+')" class="text-red-400">Del</button></div></div><pre class="text-xs text-slate-200 whitespace-pre-wrap font-sans">'+esc(x.c)+'</pre></div>';
-  }).join(''):'<div class="text-xs text-slate-400 text-center py-6 bg-[#0D1322] border border-[#1E293B] rounded-xl">Abhi koi note nahi hai Boss.</div>';
+function openChart(sym, tf, cb){
+  curSym=sym||'NIFTY 50'; curTf=tf||'5m';
+  document.getElementById('cTitle').textContent='Loading '+curSym+'...';
+  document.getElementById('cLtp').textContent='--'; document.getElementById('cChg').textContent='';
+  document.getElementById('chartMod').classList.remove('hidden');
+  setTf(curTf, cb);
 }
-function getT(){ return JSON.parse(localStorage.getItem('jk_tasks')||'[]'); }
-function addTaskVal(v){ var t=getT(); t.unshift({id:Date.now(),v:v,d:false}); localStorage.setItem('jk_tasks',JSON.stringify(t)); rTasks(); }
-function addTask(e){ e.preventDefault(); var i=document.getElementById('tinp'); if(i.value.trim()){addTaskVal(i.value.trim());i.value='';} }
-function togT(id){ localStorage.setItem('jk_tasks',JSON.stringify(getT().map(function(x){if(x.id===id)x.d=!x.d;return x;}))); rTasks(); }
-function delT(id){ localStorage.setItem('jk_tasks',JSON.stringify(getT().filter(function(x){return x.id!==id;}))); rTasks(); }
-function rTasks(){
-  var t=getT();
-  document.getElementById('tlist').innerHTML=t.length?t.map(function(x){
-    return '<div class="flex justify-between py-1"><label class="flex gap-2 flex-1"><input type="checkbox" '+(x.d?'checked':'')+' onchange="togT('+x.id+')"/><span class="'+(x.d?'line-through text-slate-500':'')+'">'+esc(x.v)+'</span></label><button onclick="delT('+x.id+')" class="text-slate-500">✕</button></div>';
-  }).join(''):'<div class="text-slate-500">No reminders yet.</div>';
+function closeChart(){ document.getElementById('chartMod').classList.add('hidden'); setDraw(''); }
+function setTf(tf, cb){
+  curTf=tf;
+  document.querySelectorAll('.tf-btn').forEach(function(b){
+    var on=b.getAttribute('data-tf')===tf;
+    b.className='tf-btn px-2 py-1 rounded font-mono '+(on?'bg-sky-400 text-slate-950 font-bold':'bg-[#0D1322] text-slate-300');
+  });
+  loadChart(curSym, curTf, true, cb);
 }
-function openSet(){ document.getElementById('gkey').value=localStorage.getItem('jk_gemini_key')||''; document.getElementById('gpin').value=localStorage.getItem('jk_pin')||''; document.getElementById('set-mod').classList.remove('hidden'); }
-function closeSet(){ document.getElementById('set-mod').classList.add('hidden'); }
-function saveSet(){ var k=document.getElementById('gkey').value.trim(), p=document.getElementById('gpin').value.trim(); k?localStorage.setItem('jk_gemini_key',k):localStorage.removeItem('jk_gemini_key'); if(/^\d{4}$/.test(p))localStorage.setItem('jk_pin',p); closeSet(); }
+function goSym(e){ e.preventDefault(); var v=document.getElementById('csym').value.trim(); if(v){ curSym=v.toUpperCase(); document.getElementById('cTitle').textContent='Loading '+curSym+'...'; loadChart(curSym, curTf, true); } }
 
-addMsg('ai','Haan Boss, haazir hoon! Main <strong>JK</strong> hoon. Orb dabakar boliye ya neeche command likhiye.');
-rMem(); rNotes(); rTasks();
+function updCandleTimer(){
+  var el=document.getElementById('cTimer');
+  if(!boardData || !boardData.marketOpen){ cdTxt='Closed'; el.textContent='⏱ Closed'; redrawCvs(); return; }
+  var mins={'1m':1,'5m':5,'10m':10,'15m':15}[curTf];
+  if(!mins){ cdTxt='1D'; el.textContent='⏱ 1D'; redrawCvs(); return; }
+  var now=new Date(), istSec=(now.getUTCHours()*3600+now.getUTCMinutes()*60+now.getUTCSeconds()+19800)%86400;
+  var rem=(mins*60)-(istSec%(mins*60));
+  cdTxt=String(Math.floor(rem/60)).padStart(2,'0')+':'+String(rem%60).padStart(2,'0');
+  el.textContent='⏱ '+cdTxt;
+  if(!document.getElementById('chartMod').classList.contains('hidden')) redrawCvs();
+}
+
+function setDraw(m){
+  drawMode=(drawMode===m)?'':m; p1=null;
+  var cvs=document.getElementById('drawCvs'), hint=document.getElementById('drawHint');
+  cvs.style.pointerEvents=drawMode?'auto':'none';
+  hint.textContent=drawMode==='box'?'Tap 2 corners':(drawMode==='line'?'Tap 2 points':(drawMode==='hline'?'Tap price':''));
+}
+function clearDraw(){
+  if(tvCandle) hLines.forEach(function(ln){ try{tvCandle.removePriceLine(ln);}catch(e){} });
+  hLines=[]; shapes=[]; redrawCvs();
+}
+function drawHLine(mode){
+  if(!tvCandle || !lastChart) return;
+  var p=lastChart.dayHigh, col='#10B981', ttl='DAY H';
+  if(mode==='DAY_LOW'){ p=lastChart.dayLow; col='#F87171'; ttl='DAY L'; }
+  else if(mode==='PDH'){ p=lastChart.pdh; col='#38BDF8'; ttl='PDH'; }
+  else if(mode==='PDL'){ p=lastChart.pdl; col='#A855F7'; ttl='PDL'; }
+  else if(mode==='PREV_CLOSE'){ p=lastChart.prevClose; col='#64748B'; ttl='PREV'; }
+  else if(mode!=='DAY_HIGH' && !isNaN(parseFloat(mode))){ p=parseFloat(mode); col='#F59E0B'; ttl='LVL '+p; }
+  hLines.push(tvCandle.createPriceLine({price:p,color:col,lineWidth:mode==='PREV_CLOSE'?1:2,lineStyle:2,axisLabelVisible:true,title:ttl}));
+}
+function redrawCvs(){
+  var cvs=document.getElementById('drawCvs'), box=document.getElementById('tvc');
+  if(!cvs || !tvChart || !tvCandle) return;
+  cvs.width=box.clientWidth; cvs.height=box.clientHeight;
+  var ctx=cvs.getContext('2d'); ctx.clearRect(0,0,cvs.width,cvs.height);
+  shapes.forEach(function(s){
+    var x1=tvChart.timeScale().timeToCoordinate(s.t1), y1=tvCandle.priceToCoordinate(s.p1);
+    var x2=tvChart.timeScale().timeToCoordinate(s.t2), y2=tvCandle.priceToCoordinate(s.p2);
+    if(x1===null||y1===null||x2===null||y2===null) return;
+    if(s.type==='box'){ ctx.fillStyle='rgba(56,189,248,0.16)'; ctx.strokeStyle='#38BDF8'; ctx.lineWidth=1.5; ctx.fillRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1)); ctx.strokeRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1)); }
+    else if(s.type==='line'){ ctx.strokeStyle='#F59E0B'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); }
+  });
+  if(lastChart && lastChart.candles && lastChart.candles.length){
+    var last=lastChart.candles[lastChart.candles.length-1];
+    var py=tvCandle.priceToCoordinate(last.close);
+    if(py!==null && py>10 && py<cvs.height-25){
+      var up=last.close>=last.open, bw=68, bh=30, bx=cvs.width-bw-2, by=Math.round(py-bh/2);
+      ctx.fillStyle=up?'#10B981':'#EF4444'; ctx.fillRect(bx,by,bw,bh);
+      ctx.fillStyle='#FFFFFF'; ctx.font='bold 10px monospace'; ctx.textAlign='center';
+      ctx.fillText(Number(last.close).toFixed(2), bx+bw/2, by+12);
+      ctx.font='9px monospace'; ctx.fillText(cdTxt, bx+bw/2, by+24);
+    }
+  }
+}
+document.getElementById('drawCvs').addEventListener('click', function(e){
+  if(!drawMode || !tvChart || !tvCandle || !lastChart) return;
+  var r=this.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+  var p=tvCandle.coordinateToPrice(y), t=tvChart.timeScale().coordinateToTime(x);
+  if(p===null) return;
+  if(t===null && lastChart.candles.length) t=lastChart.candles[lastChart.candles.length-1].time;
+  if(drawMode==='hline'){ drawHLine(p.toFixed(2)); setDraw(''); return; }
+  if(!p1){ p1={t:t,p:p}; document.getElementById('drawHint').textContent='Tap 2nd point...'; }
+  else { shapes.push({type:drawMode,t1:p1.t,p1:p1.p,t2:t,p2:p}); setDraw(''); redrawCvs(); }
+});
+
+function loadChart(sym, tf, fit, cb){
+  var myId=++chartReqId; chartBusy=true; var box=document.getElementById('tvc');
+  fetch('/api/chart/'+encodeURIComponent(sym)+'?tf='+encodeURIComponent(tf))
+  .then(function(r){ if(!r.ok) throw new Error('Not found'); return r.json(); })
+  .then(function(d){
+    chartBusy=false; if(myId!==chartReqId) return; lastChart=d;
+    document.getElementById('cTitle').textContent=d.displaySymbol;
+    document.getElementById('cLtp').textContent='₹'+Number(d.ltp).toLocaleString('en-IN');
+    var chg=document.getElementById('cChg'); chg.textContent=(d.pos?'+':'')+d.chg+' ('+(d.pos?'+':'')+d.chgPct+'%)';
+    chg.className='font-mono text-[11px] '+(d.pos?'text-emerald-400':'text-red-400');
+    document.getElementById('ohlc').firstElementChild.textContent='PDH:'+d.pdh+' PDL:'+d.pdl+' | Vol:'+fmtVol(d.dayVol);
+    if(!tvChart){
+      tvChart=LightweightCharts.createChart(box,{width:box.clientWidth||360,height:360,layout:{background:{color:'#050811'},textColor:'#94A3B8'},grid:{vertLines:{color:'#0D1322'},horzLines:{color:'#0D1322'}},timeScale:{borderColor:'#1E293B',timeVisible:true},rightPriceScale:{minimumWidth:72}});
+      tvCandle=tvChart.addCandlestickSeries({upColor:'#10B981',downColor:'#F87171',borderVisible:false,wickUpColor:'#10B981',wickDownColor:'#F87171',lastValueVisible:false});
+      tvVol=tvChart.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:''});
+      tvVol.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}});
+      tvEma=tvChart.addLineSeries({color:'#38BDF8',lineWidth:1.5,lastValueVisible:false});
+      tvChart.timeScale().subscribeVisibleLogicalRangeChange(redrawCvs);
+    } else { tvChart.applyOptions({width:box.clientWidth||360}); }
+    if(fit){ clearDraw(); drawHLine('PDH'); drawHLine('PDL'); }
+    tvCandle.setData(d.candles); tvVol.setData(d.volumes); tvEma.setData(d.ema);
+    if(fit) tvChart.timeScale().fitContent();
+    redrawCvs(); if(cb) cb();
+  }).catch(function(e){ chartBusy=false; if(myId===chartReqId) document.getElementById('cTitle').textContent=sym+' ('+e.message+')'; });
+}
+
+function openSet(){ document.getElementById('gkey').value=localStorage.getItem('jk_key')||''; document.getElementById('setMod').classList.remove('hidden'); }
+function closeSet(){ document.getElementById('setMod').classList.add('hidden'); }
+function saveSet(){ localStorage.setItem('jk_key', document.getElementById('gkey').value.trim()); closeSet(); }
+
+addMsg('ai', 'Haan Boss, haazir hoon! Ab Laptop band hone par bhi iPhone par 24x7 F&O Live, Boss Setup aur Charts chalenge!');
+loadBoard(false);
+setInterval(function(){ if(autoLive && boardData && boardData.marketOpen) loadBoard(false); }, 4000);
+setInterval(function(){ updCandleTimer(); }, 1000);
+setInterval(function(){ if(!document.getElementById('chartMod').classList.contains('hidden') && !chartBusy && boardData && boardData.marketOpen) loadChart(curSym, curTf, false); }, 4000);
 </script>
 </body>
 </html>
