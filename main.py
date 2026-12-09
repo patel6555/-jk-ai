@@ -19,7 +19,7 @@ import requests
 import yfinance as yf
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-app = FastAPI(title="JK Cloud F&O + Boss Setup AI")
+app = FastAPI(title="JK Cloud F&O + Cash Nifty500 + Boss Setup")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 TECH_CACHE = {"ts": 0.0, "tech": {}}
@@ -48,14 +48,27 @@ FNO_SECTORS = {
     "CEMENT": ["ULTRACEMCO","AMBUJACEM","ACC","SHREECEM","DALBHARAT","JKCEMENT","RAMCOCEM"],
     "FIN SERVICE": ["BAJFINANCE","BAJAJFINSV","JIOFIN","CHOLAFIN","SHRIRAMFIN","MUTHOOTFIN","HDFCLIFE","SBILIFE","ICICIPRULI","PFC","RECLTD","IRFC","LICHSGFIN","LTF"],
     "CAPITAL MKT": ["BSE","CDSL","MCX","ANGELONE","CAMS","KFINTECH","IEX"],
-    "DEFENCE & INFRA": ["HAL","BEL","MAZDOCK","DATAPATTNS","LT","BHEL","SIEMENS","ABB","CUMMINSIND","CGPOWER","RVNL","IRCTC","CONCOR","ADANIPORTS","GMRAIRPORT"],
-    "CHEMICALS": ["TATACHEM","HSCL","SRF","PIIND","AARTIIND","NAVINFLUOR","DEEPAKNTR","ATUL","UPL"],
-    "CONSR DURBL": ["TITAN","DIXON","KAYNES","POLYCAB","RRKABEL","KEI","VOLTAS","HAVELLS","CROMPTON","BLUESTARCO","ASIANPAINT","PIDILITIND","TRENT"],
+    "DEFENCE & INFRA": ["HAL","BEL","MAZDOCK","LT","BHEL","SIEMENS","ABB","CUMMINSIND","CGPOWER","RVNL","IRCTC","CONCOR","ADANIPORTS","GMRAIRPORT"],
+    "CHEMICALS": ["TATACHEM","SRF","PIIND","AARTIIND","NAVINFLUOR","DEEPAKNTR","ATUL","UPL"],
+    "CONSR DURBL": ["TITAN","DIXON","KAYNES","POLYCAB","KEI","VOLTAS","HAVELLS","CROMPTON","BLUESTARCO","ASIANPAINT","PIDILITIND","TRENT"],
     "MEDIA & TELECOM": ["BHARTIARTL","INDUSTOWER","IDEA","TATACOMM","ZEEL","PVRINOX","SUNTV"],
 }
 
+# Cash-Only Nifty 500 High-Momentum Stocks (Non-F&O / Cash Segment)
+CASH_NIFTY500 = [
+    "HSCL","RRKABEL","DATAPATTNS","COCHINSHIP","GRSE","ZENTEC","RAILTEL","IRCON","SUZLON","TANLA",
+    "TEJASNET","ENGINERSIN","TIMKEN","KAJARIACER","AETHER","RITES","MAPMYINDIA","KPIGREEN","BEML",
+    "AEGISLOG","ANANTRAJ","ASTERDM","BLUEDART","CASTROLIND","CEATLTD","CENTURYPLY","CLEAN",
+    "CREDITACC","FINCABLES","GPPL","HONASA","JKLAKSHMI","KARURVYSYA","KSB","TATAINVEST"
+]
+
 SECTOR_OF = {s: sec for sec, syms in FNO_SECTORS.items() for s in syms}
-ALL_FNO_SYMS = sorted(SECTOR_OF.keys())
+for cs in CASH_NIFTY500:
+    if cs not in SECTOR_OF:
+        SECTOR_OF[cs] = "CASH (NIFTY 500)"
+
+FNO_SET = set(s for syms in FNO_SECTORS.values() for s in syms)
+ALL_SYMS = sorted(SECTOR_OF.keys())
 
 OFFICIAL_INDICES = [
     ("^NSEI", "NIFTY 50"), ("^NSEBANK", "NIFTY BANK"), ("^CNXPSUBANK", "PSU BANK"),
@@ -104,8 +117,8 @@ def calc_rsi(series, period=14):
 
 def download_batched(tickers, period, interval="1d"):
     frames = {}
-    for i in range(0, len(tickers), 55):
-        chunk = tickers[i:i + 55]
+    for i in range(0, len(tickers), 70):
+        chunk = tickers[i:i + 70]
         try:
             df = yf.download(chunk, period=period, interval=interval, group_by="ticker", auto_adjust=False, threads=True, progress=False)
             if isinstance(df.columns, pd.MultiIndex):
@@ -119,9 +132,9 @@ def download_batched(tickers, period, interval="1d"):
 
 
 def update_tech_cache():
-    frames = download_batched([f"{s}.NS" for s in ALL_FNO_SYMS], "3mo")
+    frames = download_batched([f"{s}.NS" for s in ALL_SYMS], "1mo")
     tech = {}
-    for s in ALL_FNO_SYMS:
+    for s in ALL_SYMS:
         t = f"{s}.NS"
         if t not in frames:
             continue
@@ -129,11 +142,11 @@ def update_tech_cache():
             sub = frames[t].dropna(subset=["Close", "High"])
             if len(sub) < 5:
                 continue
-            avg_v = float(sub["Volume"].iloc[-21:-1].mean()) if len(sub) >= 21 else float(sub["Volume"].mean())
-            h3m = float(sub["High"].iloc[:-1].max())
+            avg_v = float(sub["Volume"].iloc[:-1].mean()) if len(sub) >= 6 else float(sub["Volume"].mean())
+            h1m = float(sub["High"].iloc[:-1].max())
             ema20 = float(sub["Close"].ewm(span=20).mean().iloc[-1])
             rsi14 = calc_rsi(sub["Close"])
-            tech[s] = {"avgVol": avg_v, "high3m": round(h3m, 2), "ema20": round(ema20, 2), "rsi": rsi14}
+            tech[s] = {"avgVol": avg_v, "high3m": round(h1m, 2), "ema20": round(ema20, 2), "rsi": rsi14}
         except Exception:
             continue
     if tech:
@@ -147,8 +160,8 @@ def refresh_live_data():
     try:
         tech = TECH_CACHE["tech"]
         idx_tickers = [x[0] for x in OFFICIAL_INDICES]
-        stk_tickers = [f"{s}.NS" for s in ALL_FNO_SYMS]
-        frames = download_batched(idx_tickers + stk_tickers, "5d")
+        stk_tickers = [f"{s}.NS" for s in ALL_SYMS]
+        frames = download_batched(idx_tickers + stk_tickers, "2d")
         tdate = datetime.now().strftime("%Y-%m-%d")
 
         indices = []
@@ -168,7 +181,7 @@ def refresh_live_data():
                 continue
 
         stocks = []
-        for s in ALL_FNO_SYMS:
+        for s in ALL_SYMS:
             t = f"{s}.NS"
             if t not in frames:
                 continue
@@ -185,13 +198,26 @@ def refresh_live_data():
                 chg = round(ltp - prev, 2)
                 pct = round((chg / prev) * 100, 2) if prev else 0.0
                 nbrk = ltp >= (tc["high3m"] * 0.97)
-                score = (pct * 1.5) + (vx * 2.0) + (3.0 if nbrk else 0) + (2.0 if ltp > tc["ema20"] else 0)
+                above_pdh = ltp > pdh
+                near_hi = ((ltp - lo) / (hi - lo)) >= 0.72 if hi > lo else False
+                # Momentum Probability Score (for "80-95% Top Gainer Radar")
+                raw_pts = 40
+                if pct > 0: raw_pts += min(pct * 5.5, 22)
+                if vx >= 1.2: raw_pts += min((vx - 1.0) * 10, 18)
+                if above_pdh: raw_pts += 10
+                if near_hi: raw_pts += 6
+                if ltp > tc["ema20"]: raw_pts += 4
+                prob = int(min(max(round(raw_pts), 35), 97))
+
+                score = (pct * 1.5) + (vx * 2.0) + (3.0 if nbrk else 0) + (2.0 if above_pdh else 0)
                 bear_score = (-pct * 1.5) + (vx * 1.8) + (2.0 if ltp < tc["ema20"] else 0) + (2.0 if tc["rsi"] < 45 else 0)
                 stocks.append({
-                    "sym": s, "sector": SECTOR_OF[s], "ltp": round(ltp, 2), "chg": chg, "chgPct": pct,
-                    "pos": chg >= 0, "volX": vx, "dayHigh": round(hi, 2), "dayLow": round(lo, 2),
+                    "sym": s, "sector": SECTOR_OF[s], "isFno": s in FNO_SET,
+                    "ltp": round(ltp, 2), "chg": chg, "chgPct": pct, "pos": chg >= 0,
+                    "volX": vx, "dayHigh": round(hi, 2), "dayLow": round(lo, 2),
                     "pdh": pdh, "pdl": pdl, "high3m": tc["high3m"], "ema20": tc["ema20"],
-                    "rsi": tc["rsi"], "nearBrk": nbrk, "score": round(score, 2), "bearScore": round(bear_score, 2)
+                    "rsi": tc["rsi"], "nearBrk": nbrk, "prob": prob,
+                    "score": round(score, 2), "bearScore": round(bear_score, 2)
                 })
             except Exception:
                 continue
@@ -200,17 +226,19 @@ def refresh_live_data():
         if old and len(stocks) < len(old["stocks"]) * 0.7:
             return old
 
-        adv = sum(1 for x in stocks if x["chgPct"] > 0.05)
-        dec = sum(1 for x in stocks if x["chgPct"] < -0.05)
-        unch = len(stocks) - adv - dec
+        fno_stks = [x for x in stocks if x["isFno"]]
+        adv = sum(1 for x in fno_stks if x["chgPct"] > 0.05)
+        dec = sum(1 for x in fno_stks if x["chgPct"] < -0.05)
+        unch = len(fno_stks) - adv - dec
         tot_ad = max(adv + dec, 1)
 
         n50 = [x for x in stocks if x["sym"] in NIFTY50_SET]
         n_adv = sum(1 for x in n50 if x["chgPct"] > 0.05)
         n_dec = sum(1 for x in n50 if x["chgPct"] < -0.05)
 
+        sec_map = {**FNO_SECTORS, "CASH (NIFTY 500)": CASH_NIFTY500}
         sectors = []
-        for sec_name, syms in FNO_SECTORS.items():
+        for sec_name, syms in sec_map.items():
             ss = sorted([x for x in stocks if x["sym"] in syms], key=lambda k: k["chgPct"], reverse=True)
             if not ss:
                 continue
@@ -224,7 +252,7 @@ def refresh_live_data():
         payload = {
             "date": tdate, "marketOpen": mkt_open,
             "updatedAt": datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%H:%M:%S") + (" IST LIVE" if mkt_open else " (Closed)"),
-            "fnoBreadth": {"adv": adv, "dec": dec, "unch": unch, "total": len(stocks), "advPct": round((adv / tot_ad) * 100)},
+            "fnoBreadth": {"adv": adv, "dec": dec, "unch": unch, "total": len(fno_stks), "advPct": round((adv / tot_ad) * 100)},
             "niftyBreadth": {"adv": n_adv, "dec": n_dec, "bias": "BULLISH" if n_adv >= n_dec else "BEARISH"},
             "indices": indices, "sectors": sectors, "stocks": stocks,
         }
@@ -235,46 +263,9 @@ def refresh_live_data():
         SCAN_LOCK.release()
 
 
-def _bg_loop():
-    try:
-        refresh_live_data()
-        update_tech_cache()
-        refresh_live_data()
-    except Exception:
-        pass
-    while True:
-        time.sleep(5 if is_market_open_ist() else 60)
-        if time.time() - TECH_CACHE["ts"] > 900:
-            try:
-                update_tech_cache()
-            except Exception:
-                pass
-        if is_market_open_ist() or LIVE_CACHE["data"] is None:
-            try:
-                refresh_live_data()
-            except Exception:
-                pass
-
-
-@app.on_event("startup")
-def start_bg():
-    threading.Thread(target=_bg_loop, daemon=True).start()
-
-
-def run_live_scan(force=False):
-    if force or LIVE_CACHE["data"] is None:
-        return refresh_live_data()
-    return LIVE_CACHE["data"]
-
-
 def scan_boss_setup(force=False):
-    """Exact Boss Strategy (RRKABEL & POLYCAB style):
-    1. Ignore first 3 candles (9:15, 9:20, 9:25) on 5m chart.
-    2. Bullish: Stock > PDH (or testing PDH in Strong Sector) -> Day's Lowest Volume RED candle -> next 5m candle breaks & closes ABOVE that Red candle's High -> BUY Entry = High, SL = Low.
-    3. Bearish: Stock < PDL (Weak Sector) -> Day's Lowest Volume GREEN candle -> next 5m candle breaks & closes BELOW that Green candle's Low -> SELL Entry = Low, SL = High.
-    """
     now = time.time()
-    if not force and BOSS_CACHE["data"] and (not is_market_open_ist() or now - BOSS_CACHE["ts"] < 15):
+    if not force and BOSS_CACHE["data"] and (not is_market_open_ist() or now - BOSS_CACHE["ts"] < 20):
         return BOSS_CACHE["data"]
 
     data = run_live_scan()
@@ -285,26 +276,20 @@ def scan_boss_setup(force=False):
     top_secs = data["sectors"][:3]
     weak_secs = list(reversed(data["sectors"][-2:]))
 
-    candidates = []
-    seen = set()
-    # Scan top 3 strong sectors + any PDH breakout F&O stock (like POLYCAB, RRKABEL)
+    candidates, seen = [], set()
     for sec in top_secs:
         for st in sec["stocks"]:
-            if st["ltp"] >= st.get("pdh", st["ltp"]) * 0.997 and abs(st["chgPct"]) <= 8.0 and st["sym"] not in seen:
-                candidates.append((st, "BULL"))
-                seen.add(st["sym"])
-    for st in sorted(data["stocks"], key=lambda x: x["chgPct"], reverse=True)[:25]:
-        if st["ltp"] > st.get("pdh", st["ltp"]) and abs(st["chgPct"]) <= 8.0 and st["sym"] not in seen:
-            candidates.append((st, "BULL"))
-            seen.add(st["sym"])
-    # Scan bottom 2 weak sectors for < PDL bearish setups
+            if st["ltp"] >= st.get("pdh", st["ltp"]) * 0.997 and abs(st["chgPct"]) <= 12.0 and st["sym"] not in seen:
+                candidates.append((st, "BULL")); seen.add(st["sym"])
+    for st in sorted(data["stocks"], key=lambda x: x["prob"], reverse=True)[:22]:
+        if st["ltp"] > st.get("pdh", st["ltp"]) and abs(st["chgPct"]) <= 12.0 and st["sym"] not in seen:
+            candidates.append((st, "BULL")); seen.add(st["sym"])
     for sec in weak_secs:
         for st in sec["stocks"]:
-            if st["ltp"] <= st.get("pdl", st["ltp"]) * 1.003 and abs(st["chgPct"]) <= 8.0 and st["sym"] not in seen:
-                candidates.append((st, "BEAR"))
-                seen.add(st["sym"])
+            if st["ltp"] <= st.get("pdl", st["ltp"]) * 1.003 and abs(st["chgPct"]) <= 10.0 and st["sym"] not in seen:
+                candidates.append((st, "BEAR")); seen.add(st["sym"])
 
-    candidates = candidates[:42]
+    candidates = candidates[:38]
     frames = download_batched([f"{c[0]['sym']}.NS" for c in candidates], "2d", interval="5m") if candidates else {}
     triggered, ready_watch = [], []
 
@@ -326,59 +311,41 @@ def scan_boss_setup(force=False):
             highs, lows = tdf["High"].values, tdf["Low"].values
             pdh, pdl = float(c["pdh"]), float(c["pdl"])
 
-            # Scan from 4th candle (9:30) onwards for the latest Day-Lowest-Vol opposite candle
-            found = False
             for k in range(len(tdf) - 1, 2, -1):
                 v = float(vols[k])
                 if v <= 0:
                     continue
                 prev_min = float(vols[:k].min())
                 is_red, is_green = closes[k] < opens[k], closes[k] > opens[k]
-                opp_ok = is_red if side == "BULL" else is_green
-                if not opp_ok:
+                if not (is_red if side == "BULL" else is_green):
+                    continue
+                if not ((highs[k] >= pdh * 0.996) if side == "BULL" else (lows[k] <= pdl * 1.004)):
                     continue
 
-                # Must be near or above PDH (Bull) / near or below PDL (Bear)
-                near_lvl = (highs[k] >= pdh * 0.996) if side == "BULL" else (lows[k] <= pdl * 1.004)
-                if not near_lvl:
-                    continue
-
-                if v <= prev_min * 1.05:  # Day's Lowest Volume candle found!
+                if v <= prev_min * 1.05:
                     hi_k, lo_k = round(float(highs[k]), 2), round(float(lows[k]), 2)
                     entry = hi_k if side == "BULL" else lo_k
                     sl = lo_k if side == "BULL" else hi_k
                     risk = round(abs(entry - sl), 2)
                     ctime = str(tdf.index[k])[11:16]
-
-                    # Check if a later 5m candle broke High & closed above PDH (or broke Low & closed below PDL)
-                    confirmed = False
-                    for m in range(k + 1, len(tdf)):
-                        if side == "BULL" and closes[m] > hi_k and closes[m] > pdh:
-                            confirmed = True
-                            break
-                        if side == "BEAR" and closes[m] < lo_k and closes[m] < pdl:
-                            confirmed = True
-                            break
-
-                    if confirmed and k >= len(tdf) - 10:
+                    confirmed = any(
+                        (closes[m] > hi_k and closes[m] > pdh) if side == "BULL" else (closes[m] < lo_k and closes[m] < pdl)
+                        for m in range(k + 1, len(tdf))
+                    )
+                    if confirmed and k >= len(tdf) - 12:
                         triggered.append({
-                            **c, "pattern": f"3 BUY >PDH + LowVol Red ({ctime})",
-                            "side": side, "entry": entry, "sl": sl, "risk": risk, "candleTime": ctime
-                        }) if side == "BULL" else triggered.append({
-                            **c, "pattern": f"3 SELL <PDL + LowVol Grn ({ctime})",
+                            **c,
+                            "pattern": f"3 {'BUY >PDH + LowVol Red' if side=='BULL' else 'SELL <PDL + LowVol Grn'} ({ctime})",
                             "side": side, "entry": entry, "sl": sl, "risk": risk, "candleTime": ctime
                         })
-                        found = True
                         break
                     elif not confirmed and k >= len(tdf) - 3:
                         ready_watch.append({
-                            **c, "pattern": f"Wait Break >{entry} (LowVol {ctime})",
+                            **c,
+                            "pattern": f"Wait Break {'>' if side=='BULL' else '<'}{entry} (LowVol {ctime})",
                             "side": side, "entry": entry, "sl": sl, "risk": risk, "candleTime": ctime
                         })
-                        found = True
                         break
-            if found:
-                continue
         except Exception:
             continue
 
@@ -390,6 +357,40 @@ def scan_boss_setup(force=False):
     }
     BOSS_CACHE["ts"], BOSS_CACHE["data"] = now, res
     return res
+
+
+def _bg_loop():
+    try:
+        refresh_live_data()
+        update_tech_cache()
+        refresh_live_data()
+        scan_boss_setup(force=True)
+    except Exception:
+        pass
+    while True:
+        time.sleep(15 if is_market_open_ist() else 60)
+        if time.time() - TECH_CACHE["ts"] > 900:
+            try:
+                update_tech_cache()
+            except Exception:
+                pass
+        if is_market_open_ist() or LIVE_CACHE["data"] is None:
+            try:
+                refresh_live_data()
+                scan_boss_setup(force=True)
+            except Exception:
+                pass
+
+
+@app.on_event("startup")
+def start_bg():
+    threading.Thread(target=_bg_loop, daemon=True).start()
+
+
+def run_live_scan(force=False):
+    if force or LIVE_CACHE["data"] is None:
+        return refresh_live_data()
+    return LIVE_CACHE["data"]
 
 
 def get_yt_transcript(url: str):
@@ -470,6 +471,8 @@ def api_live_board(refresh: bool = False):
 
 @app.get("/api/boss-setup")
 def api_boss_setup(refresh: bool = False):
+    if not refresh and BOSS_CACHE["data"]:
+        return BOSS_CACHE["data"]
     return scan_boss_setup(force=refresh)
 
 
@@ -480,13 +483,13 @@ def api_chart(symbol: str, tf: str = Query("5m")):
     period, interval = tf_map.get(tf, ("5d", "5m"))
     t = yf.Ticker(yf_sym)
     df = t.history(period=period, interval=interval, auto_adjust=False)
-    if tf == "1m" and (df is None or df.empty):
-        df = t.history(period="5d", interval="1m", auto_adjust=False)
-        if df is not None and not df.empty:
-            df = df[df.index.date == df.index[-1].date()]
+    if df is None or df.empty:
+        df = t.history(period="5d", interval="5m", auto_adjust=False)
     if df is None or df.empty:
         raise HTTPException(status_code=404, detail=f"Not found: {disp}")
     df = df.dropna(subset=["Open", "High", "Low", "Close"]).copy()
+    if tf == "1m":
+        df = df[df.index.date == df.index[-1].date()]
     if tf == "10m":
         df = df.resample("10min").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna(subset=["Close"])
     df["EMA10"] = df["Close"].ewm(span=10).mean()
@@ -560,37 +563,39 @@ def api_command(req: CmdReq):
             if not matches:
                 matches = sorted([s for s in scan["stocks"] if s["pos"]], key=lambda x: x["score"], reverse=True)[:5]
             top_m = matches[:5]
-            mlist = "\n".join([f"{i+1}. {m['sym']} ₹{m['ltp']} ({'+' if m['pos'] else ''}{m['chgPct']}%) | Vol {m['volX']}x | RSI {m['rsi']}" for i, m in enumerate(top_m)])
-            return {"reply": f"🎥 Video Setup: {cfg_s.get('setupName','Strategy')}\n\n{cfg_s.get('summary','')}\n\n📊 Live F&O Charts ({scan['date']}):\n{mlist}", "picks": top_m, "chartSymbol": top_m[0]["sym"] if top_m else None, "chartTf": "5m"}
+            mlist = "\n".join([f"{i+1}. {m['sym']} ₹{m['ltp']} ({'+' if m['pos'] else ''}{m['chgPct']}%) | Vol {m['volX']}x" for i, m in enumerate(top_m)])
+            return {"reply": f"🎥 Video Setup: {cfg_s.get('setupName','Strategy')}\n\n{cfg_s.get('summary','')}\n\n📊 Matching Charts ({scan['date']}):\n{mlist}", "picks": top_m, "chartSymbol": top_m[0]["sym"] if top_m else None, "chartTf": "5m"}
         except Exception as e:
             return {"reply": f"Boss, video analyze error: {str(e)[:150]}"}
 
     if "boss setup" in low or "setup" in low or "pdh" in low or "pdl" in low or ("low" in low and "volume" in low):
-        res = scan_boss_setup(force=True)
-        nb = res["niftyBreadth"]
-        all_m = res["matches"] + res["nearMatches"]
+        res = BOSS_CACHE["data"] or scan_boss_setup()
+        nb = res.get("niftyBreadth", {"adv": 0, "dec": 0, "bias": "BULLISH"})
+        all_m = res.get("matches", []) + res.get("nearMatches", [])
         if all_m:
-            lines = "\n".join([f"• {m['sym']} ({m['sector']}): {m['pattern']} | Buy/Entry ₹{m['entry']} | SL ₹{m['sl']}" for m in all_m[:6]])
-            return {"reply": f"Boss Setup (PDH + 5m Day Low Vol Red Break)!\nNifty 50: {nb['adv']} Adv / {nb['dec']} Dec ({nb['bias']})\n\n{lines}", "picks": all_m[:6], "chartSymbol": all_m[0]["sym"], "chartTf": "5m"}
-        return {"reply": "Boss, abhi 9:30 ke baad koi exact PDH + Day Low Vol Red candle breakout setup nahi mila."}
+            lines = "\n".join([f"• {m['sym']} ({m['sector']}): {m['pattern']} | Entry ₹{m['entry']} | SL ₹{m['sl']}" for m in all_m[:6]])
+            return {"reply": f"Boss Setup (PDH + 5m Day LowVol)!\nNifty 50: {nb['adv']} Adv / {nb['dec']} Dec ({nb['bias']})\n\n{lines}", "picks": all_m[:6], "chartSymbol": all_m[0]["sym"], "chartTf": "5m"}
+        return {"reply": "Boss, abhi koi exact PDH + Day LowVol Red candle setup nahi mila."}
 
     if "whatsapp" in low:
-        return {"reply": "Ji Boss! WhatsApp kholne ke liye neeche button dabaiye.", "actionUrl": "https://wa.me/", "actionLabel": "Open WhatsApp"}
+        return {"reply": "Ji Boss! WhatsApp kholne ke liye tap karein.", "actionUrl": "https://wa.me/", "actionLabel": "Open WhatsApp"}
     if "tradingview" in low or "trading view" in low:
         sym = "BANKNIFTY" if "bank" in low else ("NIFTY" if "nifty" in low else "RELIANCE")
         return {"reply": f"Ji Boss! TradingView {sym} (5m) kholne ke liye tap karein.", "actionUrl": f"https://in.tradingview.com/chart/?symbol=NSE:{sym}&interval=5", "actionLabel": f"Open TradingView ({sym})"}
     if re.search(r"(nse|nsc|nac|heat\s*map|hit\s*map|eat\s*map)", low) and "news" not in low:
-        return {"reply": "Ji Boss! NSE Sectoral Heatmap kholne ke liye tap karein.", "actionUrl": "https://www.nseindia.com/market-data/live-market-indices/heatmap", "actionLabel": "Open NSE Heatmap"}
+        return {"reply": "Ji Boss! NSE Heatmap kholne ke liye tap karein.", "actionUrl": "https://www.nseindia.com/market-data/live-market-indices/heatmap", "actionLabel": "Open NSE Heatmap"}
     if "horizontal" in low or ("line" in low and ("high" in low or "low" in low)):
         return {"reply": "Ji Boss, Chart par line khich di hai!", "drawLine": "DAY_LOW" if "low" in low else "DAY_HIGH"}
     if any(w in low for w in ["khabar", "news", "pick", "breakout", "gainer", "loser"]):
         scan = run_live_scan(); news = fetch_news()
-        bulls = sorted([s for s in scan["stocks"] if s["pos"]], key=lambda x: x["score"], reverse=True)[:5]
+        bulls = sorted([s for s in scan["stocks"] if s["prob"] >= 75], key=lambda x: x["prob"], reverse=True)[:5]
+        if not bulls:
+            bulls = sorted([s for s in scan["stocks"] if s["pos"]], key=lambda x: x["score"], reverse=True)[:5]
         bears = sorted([s for s in scan["stocks"] if not s["pos"]], key=lambda x: x["bearScore"], reverse=True)[:5]
         ntxt = "\n".join([f"• {n}" for n in news]) if news else "• Fresh news check ki gayi."
-        btxt = "\n".join([f"{i+1}. {p['sym']} ₹{p['ltp']} (+{p['chgPct']}%)" for i, p in enumerate(bulls)])
+        btxt = "\n".join([f"{i+1}. {p['sym']} ₹{p['ltp']} (+{p['chgPct']}%) [Score {p['prob']}%]" for i, p in enumerate(bulls)])
         ltxt = "\n".join([f"{i+1}. {p['sym']} ₹{p['ltp']} ({p['chgPct']}%)" for i, p in enumerate(bears)])
-        return {"reply": f"Boss ({scan['date']}), News + Watchlist:\n\n📰 News:\n{ntxt}\n\n🟢 Bullish:\n{btxt}\n\n🔴 Bearish:\n{ltxt}", "picks": bulls[:3] + bears[:2]}
+        return {"reply": f"Boss ({scan['date']}), News + 80-95% Top Gainer Radar:\n\n📰 News:\n{ntxt}\n\n🚀 Potential Top Gainers:\n{btxt}\n\n🔴 Bearish:\n{ltxt}", "picks": bulls[:3] + bears[:2]}
     if any(w in low for w in ["chart", "candle"]):
         sym = next((k for k in CHART_ALIASES if k.lower() in low), None) or "NIFTY 50"
         return {"reply": f"Ji Boss! {sym} chart khol raha hoon.", "chartSymbol": sym, "chartTf": "5m"}
@@ -600,7 +605,7 @@ def api_command(req: CmdReq):
             scan = run_live_scan()
             r = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={gkey}",
-                json={"contents": [{"role": "user", "parts": [{"text": f"You are JK, Boss's loyal AI trading assistant. Call user 'Boss'. Reply in short natural Hinglish.\nMarket Nifty50: {scan['niftyBreadth']}\nTop Sector: {scan['sectors'][0]['name']}\nBoss asked: {msg}"}]}]},
+                json={"contents": [{"role": "user", "parts": [{"text": f"You are JK, Boss's loyal AI trading assistant. Call user 'Boss'. Reply in short Hinglish.\nNifty50: {scan['niftyBreadth']}\nTop Sector: {scan['sectors'][0]['name']}\nBoss: {msg}"}]}]},
                 timeout=15,
             )
             rj = r.json()
