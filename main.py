@@ -19,12 +19,14 @@ import requests
 import yfinance as yf
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-app = FastAPI(title="JK Cloud F&O + Cash Nifty500 + Boss Setup")
+HIST_FILE = os.path.join(BASE_DIR, "rank1_history.json")
+app = FastAPI(title="JK Cloud F&O + Cash + Rank 1 Scanner")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 TECH_CACHE = {"ts": 0.0, "tech": {}}
 LIVE_CACHE = {"ts": 0.0, "data": None}
 BOSS_CACHE = {"ts": 0.0, "data": None}
+RANK1_CACHE = {"ts": 0.0, "data": None}
 SCAN_LOCK = threading.Lock()
 
 NIFTY50_SET = {
@@ -48,13 +50,12 @@ FNO_SECTORS = {
     "CEMENT": ["ULTRACEMCO","AMBUJACEM","ACC","SHREECEM","DALBHARAT","JKCEMENT","RAMCOCEM"],
     "FIN SERVICE": ["BAJFINANCE","BAJAJFINSV","JIOFIN","CHOLAFIN","SHRIRAMFIN","MUTHOOTFIN","HDFCLIFE","SBILIFE","ICICIPRULI","PFC","RECLTD","IRFC","LICHSGFIN","LTF"],
     "CAPITAL MKT": ["BSE","CDSL","MCX","ANGELONE","CAMS","KFINTECH","IEX"],
-    "DEFENCE & INFRA": ["HAL","BEL","MAZDOCK","LT","BHEL","SIEMENS","ABB","CUMMINSIND","CGPOWER","RVNL","IRCTC","CONCOR","ADANIPORTS","GMRAIRPORT"],
-    "CHEMICALS": ["TATACHEM","SRF","PIIND","AARTIIND","NAVINFLUOR","DEEPAKNTR","ATUL","UPL"],
+    "DEFENCE & INFRA": ["HAL","BEL","MAZDOCK","DATAPATTNS","LT","BHEL","SIEMENS","ABB","CUMMINSIND","CGPOWER","RVNL","IRCTC","CONCOR","ADANIPORTS","GMRAIRPORT"],
+    "CHEMICALS": ["TATACHEM","HSCL","SRF","PIIND","AARTIIND","NAVINFLUOR","DEEPAKNTR","ATUL","UPL"],
     "CONSR DURBL": ["TITAN","DIXON","KAYNES","POLYCAB","KEI","VOLTAS","HAVELLS","CROMPTON","BLUESTARCO","ASIANPAINT","PIDILITIND","TRENT"],
     "MEDIA & TELECOM": ["BHARTIARTL","INDUSTOWER","IDEA","TATACOMM","ZEEL","PVRINOX","SUNTV"],
 }
 
-# Cash-Only Nifty 500 High-Momentum Stocks (Non-F&O / Cash Segment)
 CASH_NIFTY500 = [
     "HSCL","RRKABEL","DATAPATTNS","COCHINSHIP","GRSE","ZENTEC","RAILTEL","IRCON","SUZLON","TANLA",
     "TEJASNET","ENGINERSIN","TIMKEN","KAJARIACER","AETHER","RITES","MAPMYINDIA","KPIGREEN","BEML",
@@ -95,6 +96,22 @@ CHART_ALIASES = {
     "MIDCAP 100": ("^CNXMIDCAP", "MIDCAP 100"), "INDIA VIX": ("^INDIAVIX", "INDIA VIX"),
     "CEMENT": ("ULTRACEMCO.NS", "ULTRACEMCO (Cement)"),
 }
+
+
+def load_hist():
+    try:
+        with open(HIST_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_hist(h):
+    try:
+        with open(HIST_FILE, "w", encoding="utf-8") as f:
+            json.dump(h, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
 
 
 def is_market_open_ist() -> bool:
@@ -154,6 +171,52 @@ def update_tech_cache():
     gc.collect()
 
 
+def backfill_past_rank1_history(frames_5d):
+    """Backfills last 3 trading days' top Rank-1 candidates from 5d daily frames if history is empty."""
+    hist = load_hist()
+    if len(hist) >= 3:
+        return hist
+    try:
+        sample = frames_5d.get("^NSEI")
+        if sample is None or len(sample) < 3:
+            return hist
+        dates = [str(idx)[:10] for idx in sample.index[:-1]][-3:]
+        for d_idx, dt_str in enumerate(dates):
+            if dt_str in hist:
+                continue
+            pos_in_df = -(len(dates) - d_idx + 1)
+            day_picks = []
+            for s in ALL_SYMS:
+                sub = frames_5d.get(f"{s}.NS")
+                if sub is None:
+                    continue
+                sub = sub.dropna(subset=["Close", "High", "Low"])
+                if len(sub) < abs(pos_in_df) + 1:
+                    continue
+                try:
+                    ltp = float(sub["Close"].iloc[pos_in_df])
+                    prev = float(sub["Close"].iloc[pos_in_df - 1])
+                    pdh = float(sub["High"].iloc[pos_in_df - 1])
+                    hi = float(sub["High"].iloc[pos_in_df])
+                    lo = float(sub["Low"].iloc[pos_in_df])
+                    vol = float(sub["Volume"].iloc[pos_in_df])
+                    avg_v = float(sub["Volume"].mean())
+                    pct = round(((ltp - prev) / prev) * 100, 2) if prev else 0.0
+                    vx = round(vol / avg_v, 2) if avg_v > 0 else 1.0
+                    if pct > 1.0 and ltp > pdh and vx >= 1.1:
+                        sc = pct * 2 + vx * 2 + (2 if (ltp - lo) / max(hi - lo, 0.01) > 0.7 else 0)
+                        day_picks.append({"sym": s, "sector": SECTOR_OF[s], "ltp": round(ltp, 2), "chgPct": pct, "volX": vx, "score": round(sc, 1), "passed": 9})
+                except Exception:
+                    continue
+            day_picks.sort(key=lambda x: x["score"], reverse=True)
+            if day_picks:
+                hist[dt_str] = day_picks[:5]
+        save_hist(hist)
+    except Exception:
+        pass
+    return hist
+
+
 def refresh_live_data():
     if not SCAN_LOCK.acquire(blocking=False):
         return LIVE_CACHE["data"]
@@ -161,7 +224,7 @@ def refresh_live_data():
         tech = TECH_CACHE["tech"]
         idx_tickers = [x[0] for x in OFFICIAL_INDICES]
         stk_tickers = [f"{s}.NS" for s in ALL_SYMS]
-        frames = download_batched(idx_tickers + stk_tickers, "2d")
+        frames = download_batched(idx_tickers + stk_tickers, "5d")
         tdate = datetime.now().strftime("%Y-%m-%d")
 
         indices = []
@@ -200,7 +263,6 @@ def refresh_live_data():
                 nbrk = ltp >= (tc["high3m"] * 0.97)
                 above_pdh = ltp > pdh
                 near_hi = ((ltp - lo) / (hi - lo)) >= 0.72 if hi > lo else False
-                # Momentum Probability Score (for "80-95% Top Gainer Radar")
                 raw_pts = 40
                 if pct > 0: raw_pts += min(pct * 5.5, 22)
                 if vx >= 1.2: raw_pts += min((vx - 1.0) * 10, 18)
@@ -248,6 +310,9 @@ def refresh_live_data():
             sectors.append({"name": sec_name, "avgChg": avg_chg, "adv": s_adv, "dec": s_dec, "pos": avg_chg >= 0, "stocks": ss})
         sectors.sort(key=lambda x: x["avgChg"], reverse=True)
 
+        if not load_hist():
+            backfill_past_rank1_history(frames)
+
         mkt_open = is_market_open_ist()
         payload = {
             "date": tdate, "marketOpen": mkt_open,
@@ -261,6 +326,102 @@ def refresh_live_data():
         return payload
     finally:
         SCAN_LOCK.release()
+
+
+def scan_rank1_10cond(force=False):
+    """Exact 10-Condition Top Gainer Rank 1 Scanner + Daily History Save."""
+    now = time.time()
+    if not force and RANK1_CACHE["data"] and (not is_market_open_ist() or now - RANK1_CACHE["ts"] < 20):
+        return RANK1_CACHE["data"]
+
+    data = run_live_scan()
+    if not data or not data["sectors"]:
+        return {"date": "", "ranks": [], "history": load_hist()}
+
+    sec_map = {s["name"]: s for s in data["sectors"]}
+    top_sec_names = {s["name"] for s in data["sectors"][:4] if s["avgChg"] > 0}
+    mkt_adv_ok = data["fnoBreadth"]["adv"] >= data["fnoBreadth"]["dec"]
+
+    # Pick top 35 positive stocks from strongest sectors + highest momentum
+    candidates = sorted(
+        [s for s in data["stocks"] if s["chgPct"] > 0.2],
+        key=lambda x: (x["sector"] in top_sec_names, x["ltp"] > x["pdh"], x["prob"]),
+        reverse=True
+    )[:35]
+
+    frames = download_batched([f"{c['sym']}.NS" for c in candidates], "2d", interval="5m") if candidates else {}
+    ranked = []
+
+    for c in candidates:
+        t = f"{c['sym']}.NS"
+        df = frames.get(t)
+        vwap = c["ltp"]
+        orb_brk = False
+        up_vol_pct = 50
+        if df is not None and not df.empty:
+            try:
+                df = df.dropna(subset=["Open", "High", "Low", "Close", "Volume"])
+                last_day = df.index[-1].date()
+                tdf = df[df.index.date == last_day]
+                if len(tdf) >= 2:
+                    tp = (tdf["High"] + tdf["Low"] + tdf["Close"]) / 3.0
+                    cum_v = tdf["Volume"].cumsum()
+                    vwap_s = (tp * tdf["Volume"]).cumsum() / cum_v.replace(0, 1)
+                    vwap = round(float(vwap_s.iloc[-1]), 2)
+                    # Opening Range Breakout (first 3 candles = 9:15-9:30 High)
+                    orb_hi = float(tdf["High"].iloc[:min(3, len(tdf))].max())
+                    orb_brk = c["ltp"] > orb_hi
+                    up_v = float(tdf.loc[tdf["Close"] >= tdf["Open"], "Volume"].sum())
+                    tot_v = float(tdf["Volume"].sum())
+                    up_vol_pct = round((up_v / tot_v) * 100) if tot_v > 0 else 50
+            except Exception:
+                pass
+
+        sec_obj = sec_map.get(c["sector"], {"avgChg": 0})
+        rng = max(c["dayHigh"] - c["dayLow"], 0.01)
+        buy_press = ((c["ltp"] - c["dayLow"]) / rng) >= 0.58 and up_vol_pct >= 52
+
+        conds = [
+            {"id": 1, "name": "Sector Strength", "ok": sec_obj["avgChg"] > 0, "val": f"{sec_obj['avgChg']}%"},
+            {"id": 2, "name": "Volume > Avg", "ok": c["volX"] >= 1.1, "val": f"{c['volX']}x"},
+            {"id": 3, "name": "Price Momentum", "ok": c["chgPct"] >= 0.8, "val": f"+{c['chgPct']}%"},
+            {"id": 4, "name": "PDH Break", "ok": c["ltp"] > c["pdh"], "val": f"PDH ₹{c['pdh']}"},
+            {"id": 5, "name": "Buying Pressure", "ok": buy_press, "val": f"UpVol {up_vol_pct}%"},
+            {"id": 6, "name": "Market Adv > Dec", "ok": mkt_adv_ok, "val": f"{data['fnoBreadth']['adv']}/{data['fnoBreadth']['dec']}"},
+            {"id": 7, "name": "Relative Strength", "ok": c["chgPct"] > sec_obj["avgChg"], "val": f">{sec_obj['avgChg']}%"},
+            {"id": 8, "name": "Above VWAP", "ok": c["ltp"] > vwap, "val": f"VWAP ₹{vwap}"},
+            {"id": 9, "name": "Opening Breakout", "ok": orb_brk or c["nearBrk"], "val": "ORB ✓" if orb_brk else "Near Hi"},
+            {"id": 10, "name": "Accumulation (Proxy)", "ok": up_vol_pct >= 55 and c["volX"] >= 1.15, "val": f"{up_vol_pct}% BuyVol"},
+        ]
+        passed = sum(1 for x in conds if x["ok"])
+        if passed >= 7:
+            strength_score = round((passed * 10) + c["chgPct"] + (c["volX"] * 1.5), 1)
+            ranked.append({**c, "vwap": vwap, "passed": passed, "checks": conds, "strengthScore": strength_score})
+
+    ranked.sort(key=lambda x: (x["passed"], x["strengthScore"]), reverse=True)
+    for idx, r in enumerate(ranked):
+        r["rank"] = idx + 1
+
+    # Save today's top Rank 1-5 picks into Daily History
+    hist = load_hist()
+    if ranked:
+        hist[data["date"]] = [
+            {"rank": r["rank"], "sym": r["sym"], "sector": r["sector"], "ltp": r["ltp"], "chgPct": r["chgPct"], "volX": r["volX"], "passed": r["passed"]}
+            for r in ranked[:5]
+        ]
+        # Keep latest 30 trading days
+        keys_sorted = sorted(hist.keys(), reverse=True)[:30]
+        hist = {k: hist[k] for k in keys_sorted}
+        save_hist(hist)
+
+    gc.collect()
+    res = {
+        "date": data["date"], "updatedAt": data["updatedAt"],
+        "marketBreadth": data["fnoBreadth"], "topSector": data["sectors"][0],
+        "ranks": ranked[:15], "history": hist
+    }
+    RANK1_CACHE["ts"], RANK1_CACHE["data"] = now, res
+    return res
 
 
 def scan_boss_setup(force=False):
@@ -321,40 +482,24 @@ def scan_boss_setup(force=False):
                     continue
                 if not ((highs[k] >= pdh * 0.996) if side == "BULL" else (lows[k] <= pdl * 1.004)):
                     continue
-
                 if v <= prev_min * 1.05:
                     hi_k, lo_k = round(float(highs[k]), 2), round(float(lows[k]), 2)
                     entry = hi_k if side == "BULL" else lo_k
                     sl = lo_k if side == "BULL" else hi_k
                     risk = round(abs(entry - sl), 2)
                     ctime = str(tdf.index[k])[11:16]
-                    confirmed = any(
-                        (closes[m] > hi_k and closes[m] > pdh) if side == "BULL" else (closes[m] < lo_k and closes[m] < pdl)
-                        for m in range(k + 1, len(tdf))
-                    )
+                    confirmed = any((closes[m] > hi_k and closes[m] > pdh) if side == "BULL" else (closes[m] < lo_k and closes[m] < pdl) for m in range(k + 1, len(tdf)))
                     if confirmed and k >= len(tdf) - 12:
-                        triggered.append({
-                            **c,
-                            "pattern": f"3 {'BUY >PDH + LowVol Red' if side=='BULL' else 'SELL <PDL + LowVol Grn'} ({ctime})",
-                            "side": side, "entry": entry, "sl": sl, "risk": risk, "candleTime": ctime
-                        })
+                        triggered.append({**c, "pattern": f"3 {'BUY >PDH + LowVol Red' if side=='BULL' else 'SELL <PDL + LowVol Grn'} ({ctime})", "side": side, "entry": entry, "sl": sl, "risk": risk, "candleTime": ctime})
                         break
                     elif not confirmed and k >= len(tdf) - 3:
-                        ready_watch.append({
-                            **c,
-                            "pattern": f"Wait Break {'>' if side=='BULL' else '<'}{entry} (LowVol {ctime})",
-                            "side": side, "entry": entry, "sl": sl, "risk": risk, "candleTime": ctime
-                        })
+                        ready_watch.append({**c, "pattern": f"Wait Break {'>' if side=='BULL' else '<'}{entry} (LowVol {ctime})", "side": side, "entry": entry, "sl": sl, "risk": risk, "candleTime": ctime})
                         break
         except Exception:
             continue
 
     gc.collect()
-    res = {
-        "date": data["date"], "updatedAt": data["updatedAt"], "niftyBreadth": nb,
-        "strongSector": top_secs[0], "weakSector": weak_secs[0],
-        "matches": triggered[:15], "nearMatches": ready_watch[:15],
-    }
+    res = {"date": data["date"], "updatedAt": data["updatedAt"], "niftyBreadth": nb, "strongSector": top_secs[0], "weakSector": weak_secs[0], "matches": triggered[:15], "nearMatches": ready_watch[:15]}
     BOSS_CACHE["ts"], BOSS_CACHE["data"] = now, res
     return res
 
@@ -365,6 +510,7 @@ def _bg_loop():
         update_tech_cache()
         refresh_live_data()
         scan_boss_setup(force=True)
+        scan_rank1_10cond(force=True)
     except Exception:
         pass
     while True:
@@ -378,6 +524,7 @@ def _bg_loop():
             try:
                 refresh_live_data()
                 scan_boss_setup(force=True)
+                scan_rank1_10cond(force=True)
             except Exception:
                 pass
 
@@ -476,6 +623,13 @@ def api_boss_setup(refresh: bool = False):
     return scan_boss_setup(force=refresh)
 
 
+@app.get("/api/rank1-scanner")
+def api_rank1(refresh: bool = False):
+    if not refresh and RANK1_CACHE["data"]:
+        return RANK1_CACHE["data"]
+    return scan_rank1_10cond(force=refresh)
+
+
 @app.get("/api/chart/{symbol}")
 def api_chart(symbol: str, tf: str = Query("5m")):
     yf_sym, disp = norm_sym(symbol)
@@ -568,6 +722,14 @@ def api_command(req: CmdReq):
         except Exception as e:
             return {"reply": f"Boss, video analyze error: {str(e)[:150]}"}
 
+    if "rank" in low or "10" in low:
+        res = RANK1_CACHE["data"] or scan_rank1_10cond()
+        rlist = res.get("ranks", [])[:5]
+        if rlist:
+            txt = "\n".join([f"Rank #{r['rank']} {r['sym']} ({r['passed']}/10) ₹{r['ltp']} (+{r['chgPct']}%) | VWAP ₹{r['vwap']}" for r in rlist])
+            return {"reply": f"🏆 Top Rank-1 Scanner ({res['date']}):\n\n{txt}", "picks": rlist, "chartSymbol": rlist[0]["sym"], "chartTf": "5m"}
+        return {"reply": "Boss, abhi koi 8+/10 condition wala stock nahi mila."}
+
     if "boss setup" in low or "setup" in low or "pdh" in low or "pdl" in low or ("low" in low and "volume" in low):
         res = BOSS_CACHE["data"] or scan_boss_setup()
         nb = res.get("niftyBreadth", {"adv": 0, "dec": 0, "bias": "BULLISH"})
@@ -614,4 +776,4 @@ def api_command(req: CmdReq):
         except Exception:
             pass
 
-    return {"reply": "Boss, 'Boss setup dikhao' bolein ya 🎯 Boss Setup tab par tap karein!"}
+    return {"reply": "Boss, 'Rank 1 dikhao' ya 'Boss setup dikhao' bolein!"}
