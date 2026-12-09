@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <meta name="apple-mobile-web-app-title" content="JK F&O AI"/>
 <meta name="theme-color" content="#050811"/>
-<title>JK // BOSS SETUP + F&O + CASH</title>
+<title>JK // RANK 1 + BOSS SETUP + F&O</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <style>
@@ -25,7 +25,7 @@ body{background:#050811;color:#f1f5f9;font-family:system-ui,-apple-system,sans-s
 
 <header class="sticky top-0 z-30 bg-[#050811]/95 backdrop-blur border-b border-cyan-500/20 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
   <div>
-    <div class="text-xs sm:text-sm font-mono font-bold tracking-wider text-cyan-400">JK // F&amp;O + CASH + BOSS AI</div>
+    <div class="text-xs sm:text-sm font-mono font-bold tracking-wider text-cyan-400">JK // RANK 1 + F&amp;O + CASH</div>
     <div id="hdrDate" class="text-[10px] font-mono text-slate-400">Connecting live feed...</div>
   </div>
   <div class="flex items-center gap-1.5">
@@ -50,7 +50,7 @@ body{background:#050811;color:#f1f5f9;font-family:system-ui,-apple-system,sans-s
     </div>
   </div>
 
-  <!-- TAB 1: SECTORS & MOVERS & 80%+ RADAR -->
+  <!-- TAB 1: LIVE MARKET -->
   <section id="view-board" class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap gap-1.5 text-xs font-bold">
@@ -81,14 +81,33 @@ body{background:#050811;color:#f1f5f9;font-family:system-ui,-apple-system,sans-s
     </div>
 
     <div id="sub-radar" class="hidden space-y-2">
-      <div class="bg-[#090E1B] border border-emerald-500/30 rounded-xl p-2.5 text-[11px] font-mono text-emerald-300">
-        ⚡ High-Momentum Radar (F&amp;O + Cash Nifty 500) — Stocks showing strong PDH Break + Volume Spike + 80%–97% Momentum Score:
-      </div>
+      <div class="bg-[#090E1B] border border-emerald-500/30 rounded-xl p-2.5 text-[11px] font-mono text-emerald-300">⚡ High-Momentum Radar (F&amp;O + Cash Nifty 500) — 80%–97% Momentum Score</div>
       <div id="radarList" class="bg-[#090E1B] border border-slate-800 rounded-xl divide-y divide-slate-800/80 px-2"></div>
     </div>
   </section>
 
-  <!-- TAB 2: BOSS SETUP -->
+  <!-- TAB 2: RANK #1 (10 CONDITIONS) + DAILY HISTORY -->
+  <section id="view-rank1" class="hidden space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex gap-1.5 text-xs font-bold">
+        <button onclick="setR1Sub('live')" id="r1LiveBtn" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950">🏆 Live Rank #1 (10 Cond)</button>
+        <button onclick="setR1Sub('hist')" id="r1HistBtn" class="px-3 py-1.5 rounded-lg bg-[#0D1322] text-slate-300 border border-slate-700">📅 Daily History</button>
+      </div>
+      <button onclick="loadRank1(true)" class="px-2.5 py-1 rounded-lg bg-[#0D1322] border border-slate-700 text-xs text-amber-300">↻ Scan</button>
+    </div>
+
+    <div id="r1-live" class="space-y-2.5">
+      <div id="r1Meta" class="bg-[#090E1B] border border-amber-500/30 rounded-xl p-2.5 text-[11px] font-mono text-slate-300">Checking all 10 institutional conditions...</div>
+      <div id="r1List" class="space-y-2.5"></div>
+    </div>
+
+    <div id="r1-hist" class="hidden space-y-2.5">
+      <div class="bg-[#090E1B] border border-cyan-500/30 rounded-xl p-2.5 text-[11px] font-mono text-cyan-300">📅 Saved Daily Rank #1 History (Aaj, Kal, Parso — Saved on iPhone &amp; Server)</div>
+      <div id="r1HistList" class="space-y-2.5"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: BOSS SETUP -->
   <section id="view-boss" class="hidden space-y-3">
     <div class="flex justify-between items-center">
       <div class="text-sm font-bold text-amber-300">🎯 Boss Setup (PDH/PDL + 5m LowVol)</div>
@@ -98,7 +117,7 @@ body{background:#050811;color:#f1f5f9;font-family:system-ui,-apple-system,sans-s
     <div id="bossList" class="space-y-2"></div>
   </section>
 
-  <!-- TAB 3: JK AI -->
+  <!-- TAB 4: JK AI -->
   <section id="view-ai" class="hidden flex flex-col bg-[#090E1B] border border-cyan-500/25 rounded-2xl p-3 min-h-[68vh]">
     <div class="flex items-center gap-2.5 pb-2.5 border-b border-slate-800">
       <button id="orb" onclick="mic()" class="relative w-14 h-14 shrink-0 flex items-center justify-center focus:outline-none">
@@ -110,9 +129,9 @@ body{background:#050811;color:#f1f5f9;font-family:system-ui,-apple-system,sans-s
         <div id="mst" class="text-xs font-mono text-cyan-300 truncate">Tap Orb &amp; Speak, Boss</div>
         <div class="flex flex-wrap gap-1 mt-1 text-[10px]">
           <button onclick="send('JK')" class="px-2 py-0.5 rounded bg-cyan-950 border border-cyan-500/40 text-cyan-300">Say "JK"</button>
-          <button onclick="send('Boss setup dikhao')" class="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/40 text-amber-300">🎯 Boss Setup</button>
+          <button onclick="send('Rank 1 dikhao')" class="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-500/40 text-amber-300">🏆 Rank #1</button>
+          <button onclick="send('Boss setup dikhao')" class="px-2 py-0.5 rounded bg-[#0D1322] border border-slate-700">🎯 Boss Setup</button>
           <button onclick="send('Market ki khabar aur top gainer')" class="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300">📰 News+80%</button>
-          <button onclick="send('NSE heatmap kholo')" class="px-2 py-0.5 rounded bg-[#0D1322] border border-slate-700">NSE Heatmap</button>
           <button onclick="promptVideo()" class="px-2 py-0.5 rounded bg-purple-950/60 border border-purple-500/40 text-purple-300">🎥 Video Setup</button>
         </div>
       </div>
@@ -125,9 +144,10 @@ body{background:#050811;color:#f1f5f9;font-family:system-ui,-apple-system,sans-s
   </section>
 </main>
 
-<nav class="fixed bottom-0 inset-x-0 z-30 bg-[#050811]/95 backdrop-blur border-t border-slate-800 grid grid-cols-3 py-2 text-xs font-bold">
-  <button onclick="switchMain('board')" id="nav-board" class="text-sky-400 flex flex-col items-center"><span>📊 Live Market</span></button>
-  <button onclick="switchMain('boss')" id="nav-boss" class="text-slate-400 flex flex-col items-center"><span>🎯 Boss Setup</span></button>
+<nav class="fixed bottom-0 inset-x-0 z-30 bg-[#050811]/95 backdrop-blur border-t border-slate-800 grid grid-cols-4 py-2 text-[11px] font-bold">
+  <button onclick="switchMain('board')" id="nav-board" class="text-sky-400 flex flex-col items-center"><span>📊 Market</span></button>
+  <button onclick="switchMain('rank1')" id="nav-rank1" class="text-slate-400 flex flex-col items-center"><span>🏆 Rank #1</span></button>
+  <button onclick="switchMain('boss')" id="nav-boss" class="text-slate-400 flex flex-col items-center"><span>🎯 Setup</span></button>
   <button onclick="switchMain('ai')" id="nav-ai" class="text-slate-400 flex flex-col items-center"><span>🤖 JK AI</span></button>
 </nav>
 
@@ -198,10 +218,11 @@ var curSym='NIFTY 50', curTf='5m', tvChart=null, tvCandle=null, tvVol=null, tvEm
 var hLines=[], shapes=[], drawMode='', p1=null, chartReqId=0, chartBusy=false, chartAbort=null, cdTxt='--:--';
 
 function switchMain(v){
-  ['board','boss','ai'].forEach(function(k){
+  ['board','rank1','boss','ai'].forEach(function(k){
     document.getElementById('view-'+k).classList.toggle('hidden', k!==v);
-    document.getElementById('nav-'+k).className=(k===v?(k==='boss'?'text-amber-300':'text-sky-400'):'text-slate-400')+' flex flex-col items-center';
+    document.getElementById('nav-'+k).className=(k===v?(k==='boss'||k==='rank1'?'text-amber-300':'text-sky-400'):'text-slate-400')+' flex flex-col items-center';
   });
+  if(v==='rank1') loadRank1(false);
   if(v==='boss') loadBossSetup(false);
 }
 function setSub(s){
@@ -211,6 +232,12 @@ function setSub(s){
   document.getElementById('bRad').className='px-3 py-1.5 rounded-lg '+(s==='radar'?'bg-emerald-400 text-slate-950':'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40');
   if(s==='movers') renderMovers();
   if(s==='radar') renderRadar();
+}
+function setR1Sub(s){
+  document.getElementById('r1-live').classList.toggle('hidden', s!=='live');
+  document.getElementById('r1-hist').classList.toggle('hidden', s!=='hist');
+  document.getElementById('r1LiveBtn').className='px-3 py-1.5 rounded-lg '+(s==='live'?'bg-amber-400 text-slate-950':'bg-[#0D1322] text-slate-300 border border-slate-700');
+  document.getElementById('r1HistBtn').className='px-3 py-1.5 rounded-lg '+(s==='hist'?'bg-cyan-400 text-slate-950':'bg-[#0D1322] text-slate-300 border border-slate-700');
 }
 
 function toggleTTS(){ tts=!tts; document.getElementById('ttsBtn').textContent=tts?'🔊':'🔇'; if(!tts) document.getElementById('aud').pause(); }
@@ -257,7 +284,6 @@ function send(txt){
   var b=document.getElementById('chat'), ld=document.createElement('div');
   ld.className='text-[11px] font-mono text-cyan-400 pl-1'; ld.textContent='JK checking live data...';
   b.appendChild(ld); b.scrollTop=b.scrollHeight;
-
   fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:txt,apiKey:localStorage.getItem('jk_key')||''})})
   .then(function(r){ return r.json(); })
   .then(function(d){
@@ -276,6 +302,45 @@ function send(txt){
     else if(d.chartSymbol) openChart(d.chartSymbol, d.chartTf||'5m');
     speak(d.reply, function(){ if(d.wake) setTimeout(mic,250); });
   }).catch(function(){ ld.remove(); addMsg('ai', 'Boss, connection check karein.'); });
+}
+
+function loadRank1(force){
+  document.getElementById('r1Meta').textContent='Scanning 10 conditions across F&O + Cash Nifty 500...';
+  fetch('/api/rank1-scanner'+(force?'?refresh=true':'')).then(function(r){ return r.json(); }).then(function(d){
+    var mb=d.marketBreadth||{adv:0,dec:0};
+    document.getElementById('r1Meta').innerHTML='Date: <strong>'+d.date+'</strong> • Top Sector: <strong class="text-emerald-300">'+(d.topSector?d.topSector.name:'--')+'</strong> • Mkt Adv/Dec: <strong>'+mb.adv+'/'+mb.dec+'</strong>';
+    var ranks=d.ranks||[];
+    document.getElementById('r1List').innerHTML=ranks.length?ranks.map(function(r){
+      var pills=r.checks.map(function(c){
+        return '<span class="px-1.5 py-0.5 rounded text-[9px] font-mono '+(c.ok?'bg-emerald-950 text-emerald-300 border border-emerald-500/30':'bg-slate-900 text-slate-500 border border-slate-800')+'">'+(c.ok?'✓':'✗')+' '+c.name+'</span>';
+      }).join('');
+      return '<div onclick="openChart(\''+r.sym+'\',\'5m\')" class="bg-[#090E1B] border '+(r.rank===1?'border-amber-400 shadow-lg shadow-amber-500/10':'border-slate-800')+' rounded-xl p-3 space-y-2 cursor-pointer">' +
+        '<div class="flex justify-between items-start"><div><div class="flex items-center gap-2">' +
+        '<span class="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-bold text-[11px]">RANK #'+r.rank+'</span>' +
+        '<span class="text-sm font-bold text-white">'+r.sym+'</span>' +
+        '<span class="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 font-mono text-[10px] font-bold">'+r.passed+'/10</span></div>' +
+        '<div class="text-[11px] font-mono text-slate-400 mt-1">'+r.sector+' • Vol '+r.volX+'x • VWAP ₹'+r.vwap+' • PDH ₹'+r.pdh+'</div></div>' +
+        '<div class="text-right font-mono"><div class="text-sm font-bold">₹'+r.ltp+'</div><div class="text-xs text-emerald-400">+'+r.chgPct+'%</div></div></div>' +
+        '<div class="flex flex-wrap gap-1 pt-1 border-t border-slate-800/80">'+pills+'</div></div>';
+    }).join(''):'<div class="text-center py-8 text-slate-400 text-xs">Abhi koi 7+/10 condition wala strong stock nahi mila.</div>';
+
+    // Merge server history with iPhone localStorage so history is never lost
+    var localH=JSON.parse(localStorage.getItem('jk_rank1_hist')||'{}');
+    var srvH=d.history||{};
+    Object.keys(srvH).forEach(function(k){ if(srvH[k] && srvH[k].length) localH[k]=srvH[k]; });
+    localStorage.setItem('jk_rank1_hist', JSON.stringify(localH));
+    var dates=Object.keys(localH).sort().reverse();
+    document.getElementById('r1HistList').innerHTML=dates.length?dates.map(function(dt){
+      var items=localH[dt]||[];
+      return '<div class="bg-[#090E1B] border border-slate-800 rounded-xl p-3 space-y-1.5">' +
+        '<div class="text-xs font-mono font-bold text-cyan-300">'+(dt===d.date?'📌 TODAY ('+dt+')':'📅 '+dt)+'</div>' +
+        items.map(function(it, idx){
+          return '<div onclick="openChart(\''+it.sym+'\',\'5m\')" class="flex justify-between items-center text-xs py-1 border-t border-slate-800/60 cursor-pointer">' +
+            '<span><strong class="text-amber-300">#'+(it.rank||idx+1)+'</strong> <strong>'+it.sym+'</strong> <span class="text-[10px] text-slate-400">('+it.sector+' • '+it.passed+'/10)</span></span>' +
+            '<span class="font-mono">₹'+it.ltp+' <span class="text-emerald-400">+'+it.chgPct+'%</span></span></div>';
+        }).join('')+'</div>';
+    }).join(''):'<div class="text-center py-8 text-slate-400 text-xs">No saved history yet.</div>';
+  }).catch(function(){ document.getElementById('r1Meta').textContent='Scan error — tap Scan.'; });
 }
 
 function loadBossSetup(force){
@@ -529,7 +594,7 @@ function openSet(){ document.getElementById('gkey').value=localStorage.getItem('
 function closeSet(){ document.getElementById('setMod').classList.add('hidden'); }
 function saveSet(){ localStorage.setItem('jk_key', document.getElementById('gkey').value.trim()); closeSet(); }
 
-addMsg('ai', 'Haan Boss, haazir hoon! Ab ⚡ 80%+ Top Gainer Radar, 💰 Cash Nifty 500, aur Fast Boss Setup sab live hain!');
+addMsg('ai', 'Haan Boss, haazir hoon! 🏆 Rank #1 (10 Conditions), 📅 Daily History, aur 💰 Cash Nifty 500 sab ready hain!');
 loadBoard(false);
 setInterval(function(){ if(autoLive && boardData && boardData.marketOpen) loadBoard(false); }, 5000);
 setInterval(function(){ updCandleTimer(); }, 1000);
